@@ -1,0 +1,125 @@
+namespace HezbClean.App.Infrastructure;
+
+using System.Globalization;
+using System.Windows;
+using System.Windows.Data;
+using System.Windows.Media;
+using HezbClean.Core.Models;
+
+public sealed class BytesToSizeConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value is long bytes ? Formatting.Size(bytes) : "—";
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public sealed class SafetyToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var safety = value is SafetyLevel level ? level : SafetyLevel.Keep;
+        var foreground = string.Equals(parameter as string, "Fg", StringComparison.OrdinalIgnoreCase);
+
+        var key = (safety, foreground) switch
+        {
+            (SafetyLevel.Safe, false) => "GreenSoftBrush",
+            (SafetyLevel.Safe, true) => "GreenBrush",
+            (SafetyLevel.Caution, false) => "AmberSoftBrush",
+            (SafetyLevel.Caution, true) => "AmberBrush",
+            (SafetyLevel.Dangerous, false) => "RedSoftBrush",
+            (SafetyLevel.Dangerous, true) => "RedBrush",
+            (_, false) => "SurfaceAltBrush",
+            _ => "TextSecondaryBrush"
+        };
+
+        return Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public sealed class EnumToBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is bool checkedValue && checkedValue && parameter is not null)
+        {
+            var enumType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (enumType.IsEnum)
+            {
+                return Enum.Parse(enumType, parameter.ToString()!, true);
+            }
+
+            return parameter;
+        }
+
+        return Binding.DoNothing;
+    }
+}
+
+public sealed class InverseBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is bool flag ? !flag : true;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is bool flag ? !flag : true;
+}
+
+public sealed class NonEmptyStringToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => string.IsNullOrWhiteSpace(value as string) ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public sealed class StepStatusToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var status = value is StepStatus stepStatus ? stepStatus : StepStatus.Pending;
+        var key = status switch
+        {
+            StepStatus.Done => "GreenBrush",
+            StepStatus.Running => "AccentBrush",
+            StepStatus.Skipped => "AmberBrush",
+            StepStatus.Failed => "RedBrush",
+            _ => "TextMutedBrush"
+        };
+
+        return Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public sealed class ZeroToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is int count && count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
+public sealed class InverseBoolToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is bool flag && flag ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}

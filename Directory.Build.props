@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <RestorePackagesPath>H:\Projects\HezbClean\.nuget\packages</RestorePackagesPath>
+  </PropertyGroup>
+</Project>

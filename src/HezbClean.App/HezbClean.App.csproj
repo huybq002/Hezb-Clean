@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\HezbClean.Core\HezbClean.Core.csproj" />
+    <ProjectReference Include="..\HezbClean.Elevated\HezbClean.Elevated.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyElevatedHelper" AfterTargets="Build">
+    <ItemGroup>
+      <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.exe" />
+      <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.dll" />
+      <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.runtimeconfig.json" />
+      <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.deps.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ElevatedFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup>
+    <Resource Include="Assets\hezb-logo.png" />
+    <Content Include="Assets\hezb.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\hezb.ico</ApplicationIcon>
+    <AssemblyTitle>Hezb Clean</AssemblyTitle>
+    <Product>Hezb Clean</Product>
+    <Version>0.2.0</Version>
+  </PropertyGroup>
+
+</Project>

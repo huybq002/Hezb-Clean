@@ -1,0 +1,12 @@
+bin/
+obj/
+.nuget/
+.dotnet/
+.tmp/
+data/
+logs/
+reports/
+*.user
+*.suo
+
+.test-temp/
