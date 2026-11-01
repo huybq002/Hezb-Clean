@@ -10,6 +10,13 @@ public static class CleanupPlanner
         IEnumerable<ScanCategory> categories,
         bool isPreview,
         RuleCatalog rules)
+        => CreateActions(categories, isPreview, rules, null);
+
+    public static IReadOnlyList<CleanupAction> CreateActions(
+        IEnumerable<ScanCategory> categories,
+        bool isPreview,
+        RuleCatalog rules,
+        string? moveDestinationRoot)
     {
         var actions = new List<CleanupAction>();
 
@@ -53,6 +60,22 @@ public static class CleanupPlanner
                 continue;
             }
 
+            if (IsDriveFolderCategory(category.Id))
+            {
+                if (string.IsNullOrWhiteSpace(moveDestinationRoot))
+                {
+                    continue;
+                }
+
+                if (CreateMoveAction(category, category.Path, category.SizeBytes, isPreview, moveDestinationRoot, rules)
+                    is { } moveAction)
+                {
+                    actions.Add(moveAction);
+                }
+
+                continue;
+            }
+
             var rule = rules.GetRule(category.Id);
             if (rule is null)
             {
@@ -75,8 +98,16 @@ public static class CleanupPlanner
         return actions;
     }
 
+    public static bool IsDriveFolderCategory(string categoryId)
+        => categoryId.StartsWith("drive:", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsTargetAllowed(string categoryId, string target, RuleCatalog rules)
     {
+        if (IsDriveFolderCategory(categoryId))
+        {
+            return !SafetyGuards.IsProtectedPath(target);
+        }
+
         var rule = rules.GetRule(categoryId);
         if (rule is null || string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
         {
@@ -101,6 +132,13 @@ public static class CleanupPlanner
         bool isPreview,
         RuleCatalog rules)
     {
+        // Drive-folder categories have no catalog rule and can never be deleted;
+        // they are only moved (see CreateMoveAction).
+        if (IsDriveFolderCategory(category.Id))
+        {
+            return null;
+        }
+
         if (!IsTargetAllowed(category.Id, target, rules))
         {
             return null;
@@ -129,10 +167,12 @@ public static class CleanupPlanner
         string destinationRoot,
         RuleCatalog rules)
     {
+        // Drive-folder categories ("drive:name") have no catalog rule but are
+        // exactly the move targets this action exists for. Regular categories
+        // may also be moved (from the detail view), so both paths share it.
         if (string.IsNullOrWhiteSpace(target) ||
             string.IsNullOrWhiteSpace(destinationRoot) ||
-            SafetyGuards.IsProtectedPath(target) ||
-            rules.GetRule(category.Id) is null)
+            SafetyGuards.IsProtectedPath(target))
         {
             return null;
         }

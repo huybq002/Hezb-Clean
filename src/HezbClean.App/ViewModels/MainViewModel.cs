@@ -9,7 +9,6 @@ using HezbClean.Core.Cleanup;
 using HezbClean.Core.Interfaces;
 using HezbClean.Core.Models;
 using HezbClean.Core.Rules;
-using HezbClean.Core.Sample;
 using HezbClean.Core.Scanning;
 
 public sealed class MainViewModel : ObservableObject
@@ -22,7 +21,7 @@ public sealed class MainViewModel : ObservableObject
     private object _currentViewModel = null!;
     private NavItemViewModel? _selectedNav;
     private bool _suppressNavigation;
-    private bool _isDemo = true;
+    private bool _isDemo = false;
     private bool _openPlanAfterScan;
     private string _currentKey = "Dashboard";
     private readonly DispatcherTimer _scheduledTimer;
@@ -33,7 +32,7 @@ public sealed class MainViewModel : ObservableObject
         _settingsService = settingsService;
         _settings = settings;
         _scanService = new NativeScanService(RuleCatalog.Default, settings.Parallelism);
-        _executor = new RealCleanupExecutor(RuleCatalog.Default, new ElevatedAdminRunner());
+        _executor = new RealCleanupExecutor(RuleCatalog.Default, new ElevatedAdminRunner(), settings);
         _scheduledTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _scheduledTimer.Tick += (_, _) => OnScheduledTick();
 
@@ -101,37 +100,52 @@ public sealed class MainViewModel : ObservableObject
                 ShowScreen("Scan");
                 break;
             case "results":
-                ResultsVM.EnsureDemoData();
-                IsDemo = ResultsVM.IsPreview;
                 ShowScreen("Results");
                 break;
             case "details":
-                ResultsVM.EnsureDemoData();
-                IsDemo = ResultsVM.IsPreview;
-                var category = ResultsVM.Rows.FirstOrDefault(r => r.Safety != SafetyLevel.Keep)?.Category
-                               ?? DemoData.CreateCategories().First();
+                if (!ResultsVM.HasData)
+                {
+                    ShowScreen("Results");
+                    break;
+                }
+
+                var category = ResultsVM.Rows.FirstOrDefault(r => r.Safety != SafetyLevel.Keep)?.Category;
+                if (category is null)
+                {
+                    ShowScreen("Results");
+                    break;
+                }
+
                 DetailVM.Load(category);
                 ShowScreen("Details");
                 break;
             case "plan":
-                ResultsVM.EnsureDemoData();
+                if (!ResultsVM.HasData)
+                {
+                    ShowScreen("Results");
+                    break;
+                }
+
                 ResultsVM.SelectSafeCommand.Execute(null);
-                IsDemo = ResultsVM.IsPreview;
-                PlanVM.Load(ResultsVM.GetSelectedCategories(), IsDemo);
+                PlanVM.Load(ResultsVM.GetSelectedCategories(), false);
                 ShowScreen("Plan");
                 break;
             case "execution":
-                ResultsVM.EnsureDemoData();
+                if (!ResultsVM.HasData)
+                {
+                    ShowScreen("Results");
+                    break;
+                }
+
                 ResultsVM.SelectSafeCommand.Execute(null);
-                IsDemo = ResultsVM.IsPreview;
                 var selected = ResultsVM.GetSelectedCategories();
-                PlanVM.Load(selected, IsDemo);
-                ExecVM.Start(new CleanupPlan(CleanupPlanner.CreateActions(selected, IsDemo, RuleCatalog.Default)));
+                IsDemo = false;
+                PlanVM.Load(selected, false);
+                ExecVM.Start(new CleanupPlan(
+                    CleanupPlanner.CreateActions(selected, false, RuleCatalog.Default, ResultsVM.MoveDestinationRoot)));
                 ShowScreen("Execution");
                 break;
             case "report":
-                IsDemo = true;
-                ReportVM.Load(DemoData.CreateDemoReport(), true);
                 ShowScreen("Report");
                 break;
             case "settings":
@@ -149,15 +163,15 @@ public sealed class MainViewModel : ObservableObject
         DashboardVM.ScanRequested += StartScan;
         DashboardVM.ViewAllRequested += () =>
         {
-            ResultsVM.EnsureDemoData();
-            IsDemo = ResultsVM.IsPreview;
             ShowScreen("Results");
         };
         DashboardVM.OpenCategoryRequested += id =>
         {
-            ResultsVM.EnsureDemoData();
-            ResultsVM.SelectOnly(id);
-            IsDemo = ResultsVM.IsPreview;
+            if (ResultsVM.HasData)
+            {
+                ResultsVM.SelectOnly(id);
+            }
+
             ShowScreen("Results");
         };
 
@@ -182,7 +196,7 @@ public sealed class MainViewModel : ObservableObject
             }
         };
 
-        ResultsVM = new ResultsViewModel();
+        ResultsVM = new ResultsViewModel(_settings.RelocateRoot);
         ResultsVM.DetailsRequested += row =>
         {
             DetailVM.Load(row.Category, ResultsVM.IsPreview);
@@ -200,16 +214,36 @@ public sealed class MainViewModel : ObservableObject
         DetailVM.ItemsToPlanRequested += items =>
         {
             var preview = ResultsVM.IsPreview;
-            var actions = items
-                .Select(item => CleanupPlanner.CreateTargetAction(
-                    item.Category,
-                    item.Path,
-                    item.SizeBytes,
-                    preview,
-                    RuleCatalog.Default))
-                .Where(action => action is not null)
-                .Cast<CleanupAction>()
-                .ToList();
+            var actions = new List<CleanupAction>();
+
+            foreach (var item in items)
+            {
+                if (CleanupPlanner.IsDriveFolderCategory(item.Category.Id))
+                {
+                    if (CleanupPlanner.CreateMoveAction(
+                            item.Category,
+                            item.Path,
+                            item.SizeBytes,
+                            preview,
+                            ResultsVM.MoveDestinationRoot,
+                            RuleCatalog.Default) is { } moveAction)
+                    {
+                        actions.Add(moveAction);
+                    }
+
+                    continue;
+                }
+
+                if (CleanupPlanner.CreateTargetAction(
+                        item.Category,
+                        item.Path,
+                        item.SizeBytes,
+                        preview,
+                        RuleCatalog.Default) is { } action)
+                {
+                    actions.Add(action);
+                }
+            }
 
             if (actions.Count == 0)
             {
@@ -227,7 +261,7 @@ public sealed class MainViewModel : ObservableObject
                 item.Path,
                 item.SizeBytes,
                 ResultsVM.IsPreview,
-                _settings.RelocateRoot,
+                ResultsVM.MoveDestinationRoot,
                 RuleCatalog.Default);
 
             if (action is null)
@@ -333,7 +367,7 @@ public sealed class MainViewModel : ObservableObject
 
         LocalizationService.SetLanguage(code);
         var current = _currentKey;
-        IsDemo = true;
+        IsDemo = false;
         BuildViewModels();
         NavigateFresh(current);
     }
@@ -342,7 +376,7 @@ public sealed class MainViewModel : ObservableObject
     {
         LocalizationService.SetLanguage(settings.Language);
         var current = _currentKey;
-        IsDemo = true;
+        IsDemo = false;
         BuildViewModels();
         NavigateFresh(current);
         SettingsVM.NotifySaved();

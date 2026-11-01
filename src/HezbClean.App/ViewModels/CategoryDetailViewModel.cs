@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Input;
 using HezbClean.App.Infrastructure;
+using HezbClean.Core;
 using HezbClean.Core.Cleanup;
 using HezbClean.Core.Models;
 using HezbClean.Core.Rules;
@@ -83,7 +84,7 @@ public sealed class CategoryDetailViewModel : ObservableObject
 
     public CategoryDetailViewModel(string? relocateRoot = null)
     {
-        _relocateRoot = string.IsNullOrWhiteSpace(relocateRoot) ? @"H:\HezbClean\moved" : relocateRoot;
+        _relocateRoot = string.IsNullOrWhiteSpace(relocateRoot) ? AppRoot.Moved : relocateRoot;
         Items = new ObservableCollection<DetailItemViewModel>();
         BackCommand = new RelayCommand(() => BackRequested?.Invoke());
         OpenFolderCommand = new RelayCommand(OpenFolder);

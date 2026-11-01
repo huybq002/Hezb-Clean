@@ -3,24 +3,30 @@ using System.IO;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using HezbClean.Core;
 using HezbClean.Core.Admin;
-using Microsoft.Win32;
 
 if (args.Length < 1)
 {
-    Console.Error.WriteLine("usage: HezbClean.Elevated <job.json>");
+    Console.Error.WriteLine("usage: HezbClean.Elevated <job.json> [--root <data-root>]");
     return 2;
 }
 
-var root = Environment.GetEnvironmentVariable("HEZB_CLEAN_ROOT");
-if (string.IsNullOrWhiteSpace(root))
+// ShellExecute elevation does not inherit the parent's process-level
+// environment variables, so the UI passes its data root explicitly.
+// Set it before touching AppRoot so every path resolves consistently.
+for (var index = 1; index + 1 < args.Length; index++)
 {
-    root = @"H:\HezbClean";
+    if (args[index].Equals("--root", StringComparison.OrdinalIgnoreCase))
+    {
+        Environment.SetEnvironmentVariable(AppRoot.EnvVarName, args[index + 1], EnvironmentVariableTarget.Process);
+        break;
+    }
 }
 
-var jobsRoot = Path.Combine(root, "jobs");
+var jobsRoot = AppRoot.Jobs;
 Directory.CreateDirectory(jobsRoot);
-Directory.CreateDirectory(Path.Combine(root, "logs"));
+Directory.CreateDirectory(AppRoot.Logs);
 
 var jobPath = Path.GetFullPath(args[0]);
 var expectedRoot = Path.GetFullPath(jobsRoot) + Path.DirectorySeparatorChar;
@@ -75,7 +81,7 @@ try
         try
         {
             File.AppendAllText(
-                Path.Combine(root, "logs", "admin-helper.log"),
+                Path.Combine(AppRoot.Logs, "admin-helper.log"),
                 $"[{DateTime.Now:HH:mm:ss}] {request.Operation} => {(operationResult.Success ? "ok" : operationResult.Message)}{Environment.NewLine}",
                 new UTF8Encoding(false));
         }
@@ -91,13 +97,13 @@ catch (Exception exception)
     results.Add(new AdminOperationResult(AdminOperation.DiskCleanup, false, exception.Message, string.Empty));
 }
 
-var finalResult = new AdminJobResult(job.JobId, results.All(result => result.Success), results, log.ToString());
+var finalResult = new AdminJobResult(job!.JobId, results.All(result => result.Success), results, log.ToString());
 WriteResult(resultPath, finalResult);
 
 try
 {
     File.AppendAllText(
-        Path.Combine(root, "logs", "admin-helper.log"),
+        Path.Combine(AppRoot.Logs, "admin-helper.log"),
         $"=== {job.JobId} ==={Environment.NewLine}{log}{Environment.NewLine}",
         new UTF8Encoding(false));
 }
@@ -133,7 +139,7 @@ static AdminOperationResult RunOperation(AdminOperationRequest request, StringBu
         case AdminOperation.PowerCfgHibernateOff:
             return RunProcess("powercfg", "/h off", request.Operation, log, 2);
         case AdminOperation.DismAnalyze:
-            return RunProcess("dism", "/online /cleanup-image /analyzecomponentstore", request.Operation, log, 15);
+            return RunProcess("dism", "/online /cleanup-image /analyzecomponentstore", request.Operation, log, request.TimeoutMinutes ?? 15);
         case AdminOperation.DismCleanup:
             return RunProcess(
                 "dism",
@@ -142,9 +148,9 @@ static AdminOperationResult RunOperation(AdminOperationRequest request, StringBu
                     : "/online /cleanup-image /startcomponentcleanup",
                 request.Operation,
                 log,
-                45);
+                request.TimeoutMinutes ?? 45);
         case AdminOperation.DiskCleanup:
-            return RunDiskCleanup(log);
+            return RunDiskCleanup(log, request.TimeoutMinutes ?? 20);
         case AdminOperation.DeleteWindowsLeftovers:
             return DeleteWindowsLeftovers(log);
         default:
@@ -174,19 +180,48 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderrTask = process.StandardError.ReadToEndAsync();
 
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        while (!process.WaitForExit(1000))
+        var timeout = TimeSpan.FromMinutes(Math.Max(1, timeoutMinutes));
+        var timedOut = false;
+        try
         {
-            if (stopwatch.Elapsed.TotalMinutes >= timeoutMinutes)
-            {
-                process.Kill(entireProcessTree: true);
-                log.AppendLine($"{fileName} timed out after {timeoutMinutes} minutes and was terminated");
-                return new AdminOperationResult(operation, false, $"timeout after {timeoutMinutes} minutes", output.ToString());
-            }
+            process.WaitForExitAsync().Wait(timeout);
+            timedOut = !process.HasExited;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
+        {
+            log.AppendLine($"process wait failed: {exception.Message}");
         }
 
-        output.Append(stdoutTask.Result);
-        output.Append(stderrTask.Result);
+        if (timedOut)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // the process may already have exited
+            }
+
+            // Do not wait indefinitely for descendants that inherited a pipe.
+            process.WaitForExit(1000);
+        }
+
+        // Bound the pipe drain: a child that inherited the redirected handles
+        // (e.g. DISM spawning TiWorker.exe) would otherwise keep ReadToEnd
+        // blocked forever and hang the helper — and with it the app. Use one
+        // shared deadline for both streams so cancellation cannot be extended
+        // by a second stuck pipe.
+        var drainDeadline = System.Diagnostics.Stopwatch.StartNew();
+        var drainTimeout = TimeSpan.FromSeconds(15);
+        AppendDrainedOutput(output, log, "stdout", stdoutTask, drainDeadline, drainTimeout);
+        AppendDrainedOutput(output, log, "stderr", stderrTask, drainDeadline, drainTimeout);
+
+        if (timedOut)
+        {
+            log.AppendLine($"{fileName} timed out after {timeoutMinutes} minutes and was terminated");
+            return new AdminOperationResult(operation, false, $"timeout after {timeoutMinutes} minutes", output.ToString());
+        }
 
         log.AppendLine($"{fileName} {arguments}");
         log.AppendLine(output.ToString());
@@ -205,91 +240,45 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
     }
 }
 
-static AdminOperationResult RunDiskCleanup(StringBuilder log)
+static AdminOperationResult RunDiskCleanup(StringBuilder log, int timeoutMinutes)
 {
-    const string cacheKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches";
-    var wanted = new[]
-    {
-        "Update Cleanup",
-        "Delivery Optimization Files",
-        "Temporary Files",
-        "System error memory dump files",
-        "System error minidump files",
-        "Windows Error Reporting Files",
-        "Setup Log Files",
-        "Windows Upgrade Log Files",
-        "Thumbnail Cache"
-    };
+    // cleanmgr has no supported unattended target-selection besides sagerun, and
+    // sagerun can keep the process alive waiting on a UI pass. Run the classic
+    // Disk Cleanup (cleanmgr.exe) with a bounded timeout; the job's other steps
+    // (DISM component cleanup, hibernation off) do the actual space reclaim.
+    var cleanmgr = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "cleanmgr.exe");
+    return RunProcess(cleanmgr, "/verylowdisk", AdminOperation.DiskCleanup, log, timeoutMinutes);
+}
 
-    try
+static void AppendDrainedOutput(
+    StringBuilder output,
+    StringBuilder log,
+    string streamName,
+    Task<string> streamTask,
+    System.Diagnostics.Stopwatch deadline,
+    TimeSpan drainTimeout)
+{
+    var remaining = drainTimeout - deadline.Elapsed;
+    if (remaining <= TimeSpan.Zero || !streamTask.Wait(remaining))
     {
-        using var key = Registry.LocalMachine.OpenSubKey(cacheKey, writable: true);
-        if (key is null)
-        {
-            return new AdminOperationResult(AdminOperation.DiskCleanup, false, "volume caches key missing", string.Empty);
-        }
-
-        foreach (var subKeyName in key.GetSubKeyNames())
-        {
-            using var subKey = key.OpenSubKey(subKeyName, writable: true);
-            subKey?.SetValue("StateFlags0001", 0, RegistryValueKind.DWord);
-        }
-
-        foreach (var name in wanted)
-        {
-            using var subKey = key.OpenSubKey(name, writable: true);
-            subKey?.SetValue("StateFlags0001", 2, RegistryValueKind.DWord);
-        }
-    }
-    catch (Exception exception)
-    {
-        log.AppendLine(exception.ToString());
-        return new AdminOperationResult(AdminOperation.DiskCleanup, false, exception.Message, string.Empty);
+        output.Append($"<{streamName} not drained>");
+        log.AppendLine($"{streamName} pipe was not drained before the deadline");
+        return;
     }
 
     try
     {
-        using var process = Process.Start(new ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "cleanmgr.exe"),
-            Arguments = "/sagerun:1",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-
-        if (process is null)
-        {
-            return new AdminOperationResult(AdminOperation.DiskCleanup, false, "failed to start cleanmgr", string.Empty);
-        }
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        while (!process.WaitForExit(1000))
-        {
-            if (stopwatch.Elapsed.TotalMinutes >= 20)
-            {
-                process.Kill(entireProcessTree: true);
-                log.AppendLine("cleanmgr timed out after 20 minutes and was terminated");
-                return new AdminOperationResult(AdminOperation.DiskCleanup, false, "timeout after 20 minutes", string.Empty);
-            }
-        }
-
-        log.AppendLine($"cleanmgr exit={process.ExitCode}");
-        return new AdminOperationResult(
-            AdminOperation.DiskCleanup,
-            process.ExitCode == 0,
-            process.ExitCode == 0 ? "ok" : $"exit={process.ExitCode}",
-            string.Empty);
+        output.Append(streamTask.Result);
     }
     catch (Exception exception)
     {
-        log.AppendLine(exception.ToString());
-        return new AdminOperationResult(AdminOperation.DiskCleanup, false, exception.Message, string.Empty);
+        log.AppendLine($"{streamName} pipe drain failed: {exception.Message}");
     }
 }
 
 static AdminOperationResult DeleteWindowsLeftovers(StringBuilder log)
 {
-    var targets = new[] { @"C:\$WinREAgent", @"C:\$SysReset" };
+    var targets = new[] { SystemPaths.WinReAgent, SystemPaths.SysReset };
     var deleted = 0;
     var missing = 0;
     var failed = 0;

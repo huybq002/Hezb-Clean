@@ -91,6 +91,21 @@ public sealed class AppSettings
     public bool SkipReparsePoints { get; set; } = true;
     public int Parallelism { get; set; } = 4;
     public string Exclusions { get; set; } = string.Empty;
-    public string RelocateRoot { get; set; } = @"H:\HezbClean\moved";
+    public string RelocateRoot { get; set; } = HezbClean.Core.AppRoot.Moved;
     public int ScheduledScanHours { get; set; }
+
+    /// <summary>
+    /// Timeout (minutes) for the admin helper's DISM component-store analyze step.
+    /// </summary>
+    public int? AdminDismAnalyzeTimeoutMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// Timeout (minutes) for the admin helper's DISM component cleanup step.
+    /// </summary>
+    public int? AdminDismCleanupTimeoutMinutes { get; set; } = 45;
+
+    /// <summary>
+    /// Timeout (minutes) for the admin helper's Disk Cleanup (cleanmgr) step.
+    /// </summary>
+    public int? AdminDiskCleanupTimeoutMinutes { get; set; } = 20;
 }

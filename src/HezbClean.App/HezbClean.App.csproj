@@ -5,7 +5,7 @@
     <ProjectReference Include="..\HezbClean.Elevated\HezbClean.Elevated.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <Target Name="CopyElevatedHelper" AfterTargets="Build">
+  <Target Name="CopyElevatedHelper" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
     <ItemGroup>
       <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.exe" />
       <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.dll" />
@@ -13,6 +13,12 @@
       <ElevatedFiles Include="..\HezbClean.Elevated\bin\$(Configuration)\net8.0-windows\HezbClean.Elevated.deps.json" />
     </ItemGroup>
     <Copy SourceFiles="@(ElevatedFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishElevatedHelper" AfterTargets="Publish">
+    <MSBuild Projects="..\HezbClean.Elevated\HezbClean.Elevated.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishSingleFile=$(PublishSingleFile);PublishDir=$(PublishDir)" />
   </Target>
 
   <ItemGroup>
@@ -31,7 +37,7 @@
     <ApplicationIcon>Assets\hezb.ico</ApplicationIcon>
     <AssemblyTitle>Hezb Clean</AssemblyTitle>
     <Product>Hezb Clean</Product>
-    <Version>0.2.0</Version>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
 </Project>

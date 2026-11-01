@@ -1,25 +1,22 @@
 using System.IO;
+using HezbClean.Core;
 
 namespace HezbClean.App.Services;
 
+/// <summary>
+/// Path facade kept for callers inside the WPF app. The actual layout and
+/// resolution live in <see cref="AppRoot"/> (Core) so the UI and the elevated
+/// helper share one source of truth.
+/// </summary>
 public static class AppPaths
 {
-    public const string Root = @"H:\HezbClean";
+    public static string Root => AppRoot.Root;
+    public static string Data => AppRoot.Data;
+    public static string Logs => AppRoot.Logs;
+    public static string Temp => AppRoot.Temp;
+    public static string Reports => AppRoot.Reports;
+    public static string Moved => AppRoot.Moved;
+    public static string SettingsFile => AppRoot.SettingsFile;
 
-    public static string Data => Path.Combine(Root, "data");
-    public static string Logs => Path.Combine(Root, "logs");
-    public static string Temp => Path.Combine(Root, "temp");
-    public static string Reports => Path.Combine(Root, "reports");
-    public static string SettingsFile => Path.Combine(Data, "settings.json");
-
-    public static void EnsureCreated()
-    {
-        foreach (var path in new[] { Root, Data, Logs, Temp, Reports })
-        {
-            Directory.CreateDirectory(path);
-        }
-
-        Environment.SetEnvironmentVariable("TEMP", Temp, EnvironmentVariableTarget.Process);
-        Environment.SetEnvironmentVariable("TMP", Temp, EnvironmentVariableTarget.Process);
-    }
+    public static void EnsureCreated() => AppRoot.EnsureCreated();
 }

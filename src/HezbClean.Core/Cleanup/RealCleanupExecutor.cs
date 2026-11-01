@@ -11,11 +11,13 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 {
     private readonly RuleCatalog _rules;
     private readonly IAdminActionRunner? _adminRunner;
+    private readonly AppSettings? _settings;
 
-    public RealCleanupExecutor(RuleCatalog rules, IAdminActionRunner? adminRunner = null)
+    public RealCleanupExecutor(RuleCatalog rules, IAdminActionRunner? adminRunner = null, AppSettings? settings = null)
     {
         _rules = rules;
         _adminRunner = adminRunner;
+        _settings = settings;
     }
 
     public async Task<ExecutionReport> ExecuteAsync(
@@ -51,54 +53,11 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 status = StepStatus.Skipped;
                 messageKey = "Exec.SkipPreviewMessage";
             }
-            else if (rule is null)
-            {
-                status = StepStatus.Failed;
-                messageKey = "Exec.SkipMissingMessage";
-            }
-            else if (rule.RequiresAdmin)
-            {
-                if (rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) && _adminRunner is not null)
-                {
-                    var freeBefore = FreeBytesOnSystemDrive();
-                    var adminResult = await _adminRunner
-                        .RunAsync(BuildWindowsAdminJob(), cancellationToken)
-                        .ConfigureAwait(false);
-                    var freeAfter = FreeBytesOnSystemDrive();
-
-                    if (freeBefore >= 0 && freeAfter >= 0 && freeAfter > freeBefore)
-                    {
-                        freed += freeAfter - freeBefore;
-                    }
-
-                    if (adminResult.Success)
-                    {
-                        status = StepStatus.Done;
-                        messageKey = "Exec.AdminDoneMessage";
-                    }
-                    else
-                    {
-                        status = StepStatus.Failed;
-                        messageKey = "Exec.AdminFailedMessage";
-                        var failingOperation = adminResult.Operations.FirstOrDefault(result => !result.Success);
-                        messageText = Truncate(
-                            failingOperation is null ? adminResult.Log : failingOperation.Message,
-                            220);
-                    }
-                }
-                else
-                {
-                    status = StepStatus.Skipped;
-                    messageKey = "Exec.SkipAdminMessage";
-                }
-            }
-            else if (AnyProcessRunning(rule.ProcessGuards))
-            {
-                status = StepStatus.Skipped;
-                messageKey = "Exec.SkipProcessMessage";
-            }
             else if (action.Kind.Equals("uninstall-store", StringComparison.OrdinalIgnoreCase))
             {
+                // App actions carry their own target and command and must run even though the
+                // "apps" category has no catalog rule, so they are dispatched before the
+                // rule-null check below.
                 var packageName = action.Targets?.FirstOrDefault() ?? action.Command ?? string.Empty;
                 var result = await RunStoreUninstallAsync(packageName, cancellationToken).ConfigureAwait(false);
 
@@ -185,6 +144,90 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                         messageText = Truncate(moveSummary.Error ?? string.Empty, 220);
                     }
                 }
+            }
+            else if (rule is null)
+            {
+                status = StepStatus.Failed;
+                messageKey = "Exec.SkipMissingMessage";
+            }
+            else if (IsSystemFileTarget(rule, action))
+            {
+                // System memory-mapped files (hiberfil.sys, pagefile.sys, swapfile.sys)
+                // are recreated by Windows whenever paging/hibernation is enabled, so
+                // deleting them only frees space while the feature stays on. Turn the
+                // feature off first, then remove the file, and report the result.
+                var target = action.Targets?.FirstOrDefault() ?? _rules.ExpandRoots(rule).FirstOrDefault();
+
+                if (string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
+                {
+                    status = StepStatus.Skipped;
+                    messageKey = "Exec.SkipProtectedMessage";
+                }
+                else
+                {
+                    var summary = await RunSystemFileCleanupAsync(target, _adminRunner, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    if (summary.Success)
+                    {
+                        freed += summary.BytesFreed;
+                        status = StepStatus.Done;
+                        messageKey = "Exec.DoneMessage";
+                    }
+                    else if (summary.WasCancelled)
+                    {
+                        status = StepStatus.Skipped;
+                        messageKey = "Exec.Cancelled";
+                        messageText = Truncate(summary.Error ?? string.Empty, 220);
+                    }
+                    else
+                    {
+                        status = StepStatus.Failed;
+                        messageKey = "Exec.AdminFailedMessage";
+                        messageText = Truncate(summary.Error ?? string.Empty, 220);
+                    }
+                }
+            }
+            else if (rule.RequiresAdmin)
+            {
+                if (rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) && _adminRunner is not null)
+                {
+                    var freeBefore = FreeBytesOnSystemDrive();
+                    var adminResult = await _adminRunner
+                        .RunAsync(BuildWindowsAdminJob(), cancellationToken)
+                        .ConfigureAwait(false);
+                    var freeAfter = FreeBytesOnSystemDrive();
+
+                    if (freeBefore >= 0 && freeAfter >= 0 && freeAfter > freeBefore)
+                    {
+                        freed += freeAfter - freeBefore;
+                    }
+
+                    if (adminResult.Success)
+                    {
+                        status = StepStatus.Done;
+                        messageKey = "Exec.AdminDoneMessage";
+                    }
+                    else
+                    {
+                        status = StepStatus.Failed;
+                        messageKey = "Exec.AdminFailedMessage";
+                        var failingOperation = adminResult.Operations.FirstOrDefault(result => !result.Success);
+                        messageText = Truncate(
+                            failingOperation is null ? adminResult.Log : failingOperation.Message,
+                            220);
+                    }
+                }
+                else
+                {
+                    status = StepStatus.Skipped;
+                    messageKey = "Exec.SkipAdminMessage";
+                }
+            }
+            else if (AnyProcessRunning(rule.ProcessGuards))
+            {
+                status = StepStatus.Skipped;
+                messageKey = "Exec.SkipProcessMessage";
             }
             else
             {
@@ -295,7 +338,7 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         return false;
     }
 
-    private static AdminJob BuildWindowsAdminJob()
+    private AdminJob BuildWindowsAdminJob()
     {
         return new AdminJob(
             $"win-{DateTime.Now:yyyyMMdd-HHmmss}",
@@ -303,9 +346,9 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             {
                 new(AdminOperation.PowerCfgHibernateOff),
                 new(AdminOperation.DeleteWindowsLeftovers),
-                new(AdminOperation.DiskCleanup),
-                new(AdminOperation.DismAnalyze),
-                new(AdminOperation.DismCleanup, true)
+                new(AdminOperation.DiskCleanup, TimeoutMinutes: _settings?.AdminDiskCleanupTimeoutMinutes),
+                new(AdminOperation.DismAnalyze, TimeoutMinutes: _settings?.AdminDismAnalyzeTimeoutMinutes),
+                new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: _settings?.AdminDismCleanupTimeoutMinutes)
             });
     }
 
@@ -525,6 +568,109 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         }
     }
 
+    private static bool IsSystemFileTarget(ScanRule rule, CleanupAction action)
+    {
+        var target = action.Targets?.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            target = rule.RootPatterns.FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return false;
+        }
+
+        var name = Path.GetFileName(target);
+        return name.Equals("hiberfil.sys", StringComparison.OrdinalIgnoreCase) ||
+               name.Equals("pagefile.sys", StringComparison.OrdinalIgnoreCase) ||
+               name.Equals("swapfile.sys", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<(bool Success, bool WasCancelled, long BytesFreed, string? Error)>
+        RunSystemFileCleanupAsync(string target, IAdminActionRunner? adminRunner, CancellationToken cancellationToken)
+    {
+        var freeBefore = FreeBytesOnSystemDrive();
+
+        if (Path.GetFileName(target).Equals("hiberfil.sys", StringComparison.OrdinalIgnoreCase) &&
+            adminRunner is not null)
+        {
+            // Windows removes hiberfil.sys itself once hibernation is off; a
+            // direct delete always fails with access denied while the kernel
+            // holds the file open. Turn the feature off through the elevated
+            // helper instead.
+            var result = await adminRunner.RunAsync(
+                    new AdminJob(
+                        $"hibernate-off-{DateTime.Now:yyyyMMdd-HHmmss}",
+                        new[] { new AdminOperationRequest(AdminOperation.PowerCfgHibernateOff) }),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            var freeAfter = FreeBytesOnSystemDrive();
+            var freed = freeBefore >= 0 && freeAfter >= 0 && freeAfter > freeBefore
+                ? freeAfter - freeBefore
+                : 0;
+
+            if (result.Success && (!File.Exists(target) || freed > 0))
+            {
+                return (true, false, freed, null);
+            }
+
+            if (result.Success)
+            {
+                // powercfg reported success but Windows kept the file —
+                // typically a running hypervisor holds hiberfil.sys even with
+                // hibernation off.
+                return (false, false, 0,
+                    $"hibernation is off but Windows kept {Path.GetFileName(target)} (a hypervisor may hold the file)");
+            }
+
+            var failing = result.Operations.FirstOrDefault(operation => !operation.Success);
+            return (false, false, 0,
+                failing is null ? result.Log : $"{failing.Message} — {Truncate(failing.Output, 120)}");
+        }
+
+        // pagefile/swapfile (or no helper available): retry the direct delete and
+        // report the real error instead of pretending it worked.
+        var deleted = false;
+        var error = (string?)null;
+
+        for (var attempt = 0; attempt < 10 && !deleted; attempt++)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return (false, true, 0, "cancelled");
+            }
+
+            try
+            {
+                if (!File.Exists(target))
+                {
+                    deleted = true;
+                    break;
+                }
+
+                File.Delete(target);
+                deleted = !File.Exists(target);
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+                await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        var finalFree = FreeBytesOnSystemDrive();
+        var finalFreed = (freeBefore >= 0 && finalFree >= 0 && finalFree > freeBefore) ? finalFree - freeBefore : 0;
+
+        if (deleted)
+        {
+            return (true, false, finalFreed, null);
+        }
+
+        return (false, false, 0, error ?? "system file is in use and could not be removed");
+    }
+
     private static async Task<CommandResult> RunCommandAsync(string fileName, string arguments, CancellationToken cancellationToken)
     {
         try
@@ -554,6 +700,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             var stdout = await stdoutTask.ConfigureAwait(false);
             var stderr = await stderrTask.ConfigureAwait(false);
             return new CommandResult(process.ExitCode, (stdout + stderr).Trim());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception exception)
         {

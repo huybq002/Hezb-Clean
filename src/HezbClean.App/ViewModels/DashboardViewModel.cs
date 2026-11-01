@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using HezbClean.App.Infrastructure;
 using HezbClean.Core.Models;
-using HezbClean.Core.Sample;
 
 public sealed class DashboardViewModel : ObservableObject
 {
@@ -16,19 +15,10 @@ public sealed class DashboardViewModel : ObservableObject
     {
         Drives = new ObservableCollection<DriveOptionViewModel>(DriveOptionViewModel.Load());
         _selectedDrive = Drives.FirstOrDefault(d => d.Name.Equals("C:", StringComparison.OrdinalIgnoreCase)) ?? Drives[0];
-        _lastScanText = LocalizationService.T("Dash.LastScanValue");
+        _lastScanText = "—";
 
-        var categories = DemoData.CreateCategories();
-        _recoverableBytes = categories.Where(c => c.Safety != SafetyLevel.Keep).Sum(c => c.SizeBytes);
-
-        var quickWins = categories
-            .Where(c => c.Safety != SafetyLevel.Keep)
-            .OrderByDescending(c => c.SizeBytes)
-            .Take(4)
-            .Select(c => new QuickWinViewModel(c))
-            .ToList();
-
-        QuickWins = new ObservableCollection<QuickWinViewModel>(quickWins);
+        _recoverableBytes = 0;
+        QuickWins = new ObservableCollection<QuickWinViewModel>();
 
         ScanNowCommand = new RelayCommand(() => ScanRequested?.Invoke());
         ViewAllCommand = new RelayCommand(() => ViewAllRequested?.Invoke());

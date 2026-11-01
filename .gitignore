@@ -10,3 +10,4 @@ reports/
 *.suo
 
 .test-temp/
+release/

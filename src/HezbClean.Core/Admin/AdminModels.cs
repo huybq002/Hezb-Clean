@@ -9,7 +9,7 @@ public enum AdminOperation
     DeleteWindowsLeftovers
 }
 
-public sealed record AdminOperationRequest(AdminOperation Operation, bool ResetBase = false);
+public sealed record AdminOperationRequest(AdminOperation Operation, bool ResetBase = false, int? TimeoutMinutes = null);
 
 public sealed record AdminJob(string JobId, IReadOnlyList<AdminOperationRequest> Operations);
 

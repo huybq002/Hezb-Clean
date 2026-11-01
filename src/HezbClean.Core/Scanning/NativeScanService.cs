@@ -40,6 +40,15 @@ public sealed class NativeScanService : IScanService
         {
             foreach (var root in _rules.ExpandRoots(rule))
             {
+                if (rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) &&
+                    root.Equals(SystemPaths.HibernationFile, StringComparison.OrdinalIgnoreCase) &&
+                    !SystemPaths.HibernationEnabled)
+                {
+                    // Hibernation is already off but Windows kept the file
+                    // (typically held by a hypervisor): it cannot be reclaimed.
+                    continue;
+                }
+
                 jobs.Add((rule, root));
             }
         }
@@ -126,15 +135,34 @@ public sealed class NativeScanService : IScanService
                 categories.Add(appsCategory);
             }
 
+            if (categories.All(category => !category.Id.Equals("windows", StringComparison.OrdinalIgnoreCase)))
+            {
+                // The admin cleanup (DISM, cleanmgr) is offered through this
+                // category, so keep it present even when none of its file
+                // targets exist (e.g. hiberfil.sys held by a hypervisor).
+                categories.Add(new ScanCategory(
+                    "windows",
+                    "Cat.Windows.Name",
+                    "Cat.Windows.Desc",
+                    0,
+                    0,
+                    SafetyLevel.Caution,
+                    true,
+                    SystemPaths.SystemDrive,
+                    Array.Empty<ScanItem>()));
+            }
+
             categories = categories.OrderByDescending(category => category.SizeBytes).ToList();
         }
+
+        var junk = categories.Where(c => c.Safety != SafetyLevel.Keep).ToList();
 
         return new ScanResult(
             normalizedDrive,
             started,
             DateTimeOffset.Now,
-            categories.Sum(category => category.SizeBytes),
-            categories.Sum(category => category.ItemCount),
+            junk.Sum(c => c.SizeBytes),
+            junk.Sum(c => c.ItemCount),
             categories);
     }
 
@@ -228,19 +256,44 @@ public sealed class NativeScanService : IScanService
             .Select(item => new ScanItem(item.Name, item.Path, item.Measurement.Bytes))
             .ToList();
 
+        // Each top-level folder of a non-system drive becomes its own category
+        // (id "drive:<name>") with Safety=Caution so it can be selected and
+        // added to a plan as a MOVE action. Files above the 50 MB threshold are
+        // grouped under a read-only "drive" category (Safety=Keep).
         var categories = new List<ScanCategory>();
-        if (items.Count > 0)
+        foreach (var folder in items.Where(item => Directory.Exists(item.Path)))
+        {
+            var fileCount = measurements
+                .Where(measurement => measurement.Path.Equals(folder.Path, StringComparison.OrdinalIgnoreCase))
+                .Sum(measurement => measurement.Measurement.Files);
+
+            categories.Add(new ScanCategory(
+                $"drive:{folder.Name}",
+                folder.Name,
+                "Cat.DriveFolder.Desc",
+                folder.SizeBytes,
+                fileCount,
+                SafetyLevel.Caution,
+                false,
+                folder.Path,
+                new[] { folder }));
+        }
+
+        var looseFiles = items
+            .Where(item => !Directory.Exists(item.Path))
+            .ToList();
+        if (looseFiles.Count > 0)
         {
             categories.Add(new ScanCategory(
                 "drive",
                 $"{drive} · data",
                 "Cat.DriveData.Desc",
-                items.Sum(item => item.SizeBytes),
-                measurements.Sum(item => item.Measurement.Files),
+                looseFiles.Sum(item => item.SizeBytes),
+                looseFiles.Count,
                 SafetyLevel.Keep,
                 false,
                 root,
-                items));
+                looseFiles));
         }
 
         await AddSpecialCategoryAsync(categories, root, "$Recycle.Bin", "recycle", "Recycle Bin",
@@ -255,12 +308,14 @@ public sealed class NativeScanService : IScanService
             categories.Sum(category => category.SizeBytes),
             categories.Sum(category => category.ItemCount)));
 
+        var junk = categories.Where(c => c.Safety != SafetyLevel.Keep).ToList();
+
         return new ScanResult(
             drive,
             started,
             DateTimeOffset.Now,
-            categories.Sum(category => category.SizeBytes),
-            categories.Sum(category => category.ItemCount),
+            junk.Sum(c => c.SizeBytes),
+            junk.Sum(c => c.ItemCount),
             categories);
     }
 

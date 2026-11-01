@@ -55,7 +55,23 @@ public sealed class DriveOptionViewModel
 
         if (drives.Count == 0)
         {
-            drives.Add(new DriveOptionViewModel("C:", "C:", 237L * 1024 * 1024 * 1024, 116L * 1024 * 1024 * 1024));
+            try
+            {
+                var fallback = new DriveInfo("C:");
+                if (fallback.IsReady && fallback.TotalSize > 0)
+                {
+                    drives.Add(new DriveOptionViewModel("C:", "C:", fallback.TotalSize, fallback.AvailableFreeSpace));
+                }
+            }
+            catch
+            {
+                // fall through to the zero placeholder below
+            }
+
+            if (drives.Count == 0)
+            {
+                drives.Add(new DriveOptionViewModel("C:", "C:", 0, 0));
+            }
         }
 
         return drives;

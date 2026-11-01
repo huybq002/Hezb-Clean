@@ -4,9 +4,9 @@
 
     <sys:String x:Key="App.Name">Hezb Clean</sys:String>
     <sys:String x:Key="App.Tagline">Chăm sóc ổ đĩa Windows</sys:String>
-    <sys:String x:Key="App.Version">Phiên bản 0.1 · UI demo</sys:String>
-    <sys:String x:Key="App.DemoBadge">DEMO</sys:String>
-    <sys:String x:Key="App.DemoTitle">Dữ liệu mẫu · engine thật sẽ được nối ở bước sau</sys:String>
+    <sys:String x:Key="App.Version">Phiên bản 1.0</sys:String>
+    <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
+    <sys:String x:Key="App.DemoTitle">Chạy thử xem trước · chưa thay đổi gì trên đĩa</sys:String>
 
     <sys:String x:Key="Nav.Dashboard">Tổng quan</sys:String>
     <sys:String x:Key="Nav.Scan">Quét</sys:String>
@@ -36,7 +36,6 @@
     <sys:String x:Key="Dash.UsedSpace">Đã dùng</sys:String>
     <sys:String x:Key="Dash.Recoverable">Có thể thu hồi</sys:String>
     <sys:String x:Key="Dash.LastScan">Lần quét gần nhất</sys:String>
-    <sys:String x:Key="Dash.LastScanValue">Hôm nay · 15:40</sys:String>
     <sys:String x:Key="Dash.LastScanAt">Hôm nay · {0}</sys:String>
     <sys:String x:Key="Dash.ScanNow">Quét ngay</sys:String>
     <sys:String x:Key="Dash.QuickWins">Gợi ý dọn nhanh</sys:String>
@@ -83,10 +82,16 @@
     <sys:String x:Key="Results.FilterDangerous">Nguy hiểm</sys:String>
     <sys:String x:Key="Results.FilterKeep">Không xóa</sys:String>
     <sys:String x:Key="Results.Empty">Không có nhóm nào khớp bộ lọc.</sys:String>
+    <sys:String x:Key="Results.NoScan">Chưa có kết quả quét nào. Hãy chạy một lần quét để tìm rác.</sys:String>
     <sys:String x:Key="Results.LastScanValue">Lần quét gần nhất: {0}</sys:String>
     <sys:String x:Key="Results.ItemsValue">{0} mục</sys:String>
     <sys:String x:Key="Results.SelectSafe">Chọn nhóm an toàn</sys:String>
     <sys:String x:Key="Results.ClearSelection">Bỏ chọn</sys:String>
+    <sys:String x:Key="Results.MoveDestination">Thư mục đích để chuyển</sys:String>
+    <sys:String x:Key="Results.MoveDestinationHint">Các thư mục trên ổ dữ liệu sẽ được chuyển sang đây và tạo junction tại vị trí cũ.</sys:String>
+    <sys:String x:Key="Results.MoveDestinationInvalid">Thư mục đích không hợp lệ.</sys:String>
+    <sys:String x:Key="Results.BrowseFolder">Chọn…</sys:String>
+    <sys:String x:Key="Results.ChooseMoveDestination">Chọn thư mục đích cho các mục được chuyển</sys:String>
     <sys:String x:Key="Results.SearchHint">Tìm theo tên hoặc đường dẫn…</sys:String>
 
     <sys:String x:Key="Details.Title">Chi tiết nhóm</sys:String>
@@ -96,7 +101,7 @@
     <sys:String x:Key="Details.AddToPlan">Thêm vào kế hoạch</sys:String>
     <sys:String x:Key="Details.OpenFolder">Mở thư mục</sys:String>
     <sys:String x:Key="Details.Back">Quay lại kết quả</sys:String>
-    <sys:String x:Key="Details.PathMissing">Đường dẫn không tồn tại trên máy (dữ liệu mẫu).</sys:String>
+    <sys:String x:Key="Details.PathMissing">Đường dẫn này không còn tồn tại trên máy.</sys:String>
     <sys:String x:Key="Details.Open">Mở</sys:String>
     <sys:String x:Key="Details.ItemsValue">{0} mục</sys:String>
     <sys:String x:Key="Details.AddItemToPlan">Thêm vào plan xóa</sys:String>
@@ -140,7 +145,7 @@
     <sys:String x:Key="Exec.DoneMessage">Đã xử lý</sys:String>
     <sys:String x:Key="Exec.SkipLockedMessage">Một số file đang được sử dụng</sys:String>
     <sys:String x:Key="Exec.SkipAdminMessage">Bỏ qua: cần helper admin (chưa bật).</sys:String>
-    <sys:String x:Key="Exec.SkipPreviewMessage">Bỏ qua: dữ liệu xem trước (demo).</sys:String>
+    <sys:String x:Key="Exec.SkipPreviewMessage">Bỏ qua: chạy xem trước (không thay đổi gì).</sys:String>
     <sys:String x:Key="Exec.SkipProcessMessage">Bỏ qua: ứng dụng liên quan đang chạy.</sys:String>
     <sys:String x:Key="Exec.SkipMissingMessage">Bỏ qua: không tìm thấy thư mục.</sys:String>
     <sys:String x:Key="Exec.SkipProtectedMessage">Bỏ qua: đường dẫn hệ thống được bảo vệ.</sys:String>
@@ -162,7 +167,8 @@
     <sys:String x:Key="Report.ExportHtml">Xuất HTML</sys:String>
     <sys:String x:Key="Report.Rescan">Quét lại</sys:String>
     <sys:String x:Key="Report.SavedTo">Đã lưu: {0}</sys:String>
-    <sys:String x:Key="Report.DemoNote">Báo cáo mẫu · số liệu mô phỏng</sys:String>
+    <sys:String x:Key="Report.DemoNote">Chạy xem trước · chưa ghi gì vào đĩa</sys:String>
+    <sys:String x:Key="Report.NoReport">Chưa có lần dọn dẹp nào. Hãy quét, lập kế hoạch và áp dụng để xem báo cáo tại đây.</sys:String>
     <sys:String x:Key="Report.Action">Hành động</sys:String>
     <sys:String x:Key="Report.Size">Dung lượng</sys:String>
     <sys:String x:Key="Report.Status">Trạng thái</sys:String>
@@ -183,6 +189,14 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Tự quét nhanh ổ đã chọn theo chu kỳ.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Tắt</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Mỗi {0} giờ</sys:String>
+    <sys:String x:Key="Settings.AdminCleanup">Dọn dẹp Windows (quyền admin)</sys:String>
+    <sys:String x:Key="Settings.AdminCleanupHint">Thời gian tối đa cho từng bước dọn dẹp hệ thống.</sys:String>
+    <sys:String x:Key="Settings.AdminDismAnalyze">DISM analyze</sys:String>
+    <sys:String x:Key="Settings.AdminDismAnalyzeHint">Phân tích component store trước khi dọn.</sys:String>
+    <sys:String x:Key="Settings.AdminDismCleanup">DISM cleanup</sys:String>
+    <sys:String x:Key="Settings.AdminDismCleanupHint">Dọn component store (có thể lâu trên máy cũ).</sys:String>
+    <sys:String x:Key="Settings.AdminDiskCleanup">Disk Cleanup</sys:String>
+    <sys:String x:Key="Settings.AdminDiskCleanupHint">Chạy cleanmgr cho các mục Windows Update.</sys:String>
     <sys:String x:Key="Settings.Exclusions">Loại trừ</sys:String>
     <sys:String x:Key="Settings.ExclusionsHint">Mỗi dòng một đường dẫn hoặc glob.</sys:String>
     <sys:String x:Key="Settings.Safety">An toàn</sys:String>
@@ -196,7 +210,7 @@
     <sys:String x:Key="Settings.LogsPath">Log</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Mở thư mục log</sys:String>
     <sys:String x:Key="Settings.About">Giới thiệu</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Clean 0.1 · UI demo. Mọi dữ liệu runtime được lưu trên ổ H.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Clean 1.0. Mọi dữ liệu runtime được lưu trong {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Cache dev</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — tải lại được khi build.</sys:String>
@@ -232,7 +246,7 @@
     <sys:String x:Key="Act.Docker.Title">Xóa dữ liệu Docker</sys:String>
     <sys:String x:Key="Act.Docker.Detail">Xóa ổ ảo chứa images/containers/volumes; Docker sẽ tạo ổ trống.</sys:String>
     <sys:String x:Key="Act.Android.Title">Xóa Android cũ</sys:String>
-    <sys:String x:Key="Act.Android.Detail">Xóa AVD Pixel 3a và Android SDK không dùng.</sys:String>
+    <sys:String x:Key="Act.Android.Detail">Xóa các AVD giả lập không dùng và Android SDK.</sys:String>
     <sys:String x:Key="Act.AppCaches.Title">Dọn cache ứng dụng</sys:String>
     <sys:String x:Key="Act.AppCaches.Detail">Xóa cache Clipchamp/CapCut/Zalo/JetBrains; giữ dữ liệu dự án.</sys:String>
     <sys:String x:Key="Act.Windows.Title">Dọn thành phần Windows</sys:String>

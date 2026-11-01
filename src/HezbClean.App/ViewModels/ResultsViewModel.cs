@@ -3,6 +3,7 @@ namespace HezbClean.App.ViewModels;
 using System.ComponentModel;
 using System.Windows.Input;
 using HezbClean.App.Infrastructure;
+using HezbClean.Core;
 using HezbClean.Core.Cleanup;
 using HezbClean.Core.Models;
 using HezbClean.Core.Rules;
@@ -60,11 +61,14 @@ public sealed class CategoryRowViewModel : ObservableObject
     public CategoryRowViewModel(ScanCategory category)
     {
         Category = category;
-        SafetyText = LocalizationService.T($"Safety.{category.Safety}");        BadgeText = Id.StartsWith("store:", StringComparison.OrdinalIgnoreCase) ||
+        SafetyText = LocalizationService.T($"Safety.{category.Safety}");
+        BadgeText = Id.StartsWith("store:", StringComparison.OrdinalIgnoreCase) ||
                     Id.StartsWith("win32:", StringComparison.OrdinalIgnoreCase)
             ? "APP"
-            : category.Id switch
-            {
+            : IsDriveFolder
+                ? "MOV"
+                : category.Id switch
+                {
                 "dev" => "DEV",
                 "docker" => "DKR",
                 "android" => "AND",
@@ -97,6 +101,7 @@ public sealed class CategoryRowViewModel : ObservableObject
     public string AdminText => LocalizationService.T("Common.Admin");
     public string Path => Category.Path;
     public string BadgeText { get; }
+    public bool IsDriveFolder => CleanupPlanner.IsDriveFolderCategory(Category.Id);
     public bool CanSelect => Category.Safety != SafetyLevel.Keep;
     public System.Collections.ObjectModel.ObservableCollection<ResultItemRowViewModel> Items { get; }
     public bool HasItems => Items.Count > 0;
@@ -177,19 +182,24 @@ public enum ResultsFilter
 public sealed class ResultsViewModel : ObservableObject
 {
     private readonly List<CategoryRowViewModel> _allRows = new();
+    private readonly string _relocateRoot;
     private ScanResult? _result;
     private ResultsFilter _filter = ResultsFilter.All;
     private string _searchText = string.Empty;
     private string _lastScanText = string.Empty;
     private string _totalText = "—";
     private string _filesText = "—";
+    private string _moveDestination = string.Empty;
 
-    public ResultsViewModel()
+    public ResultsViewModel(string? relocateRoot = null)
     {
+        _relocateRoot = string.IsNullOrWhiteSpace(relocateRoot) ? AppRoot.Moved : relocateRoot;
+        _moveDestination = _relocateRoot;
         Rows = new System.Collections.ObjectModel.ObservableCollection<CategoryRowViewModel>();
-        CreatePlanCommand = new RelayCommand(CreatePlan, () => SelectedCount > 0);
+        CreatePlanCommand = new RelayCommand(CreatePlan, () => SelectedCount > 0 && MoveDestinationValid);
         SelectSafeCommand = new RelayCommand(SelectSafe);
         ClearSelectionCommand = new RelayCommand(ClearSelection);
+        BrowseDestinationCommand = new RelayCommand(BrowseDestination);
     }
 
     public event Action<CategoryRowViewModel>? DetailsRequested;
@@ -249,11 +259,53 @@ public sealed class ResultsViewModel : ObservableObject
         SelectedCount,
         Formatting.Size(SelectedBytes));
     public bool HasSelection => SelectedCount > 0;
-    public bool IsPreview => _result?.IsPreview ?? true;
+    public bool IsPreview => _result?.IsPreview ?? false;
+    public bool HasData => _result is not null;
+    public string EmptyStateText => HasData ? LocalizationService.T("Results.Empty") : LocalizationService.T("Results.NoScan");
+
+    public string MoveDestination
+    {
+        get => _moveDestination;
+        set
+        {
+            if (SetProperty(ref _moveDestination, value))
+            {
+                OnPropertyChanged(nameof(MoveDestinationValid));
+                (CreatePlanCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasDriveFolders => _allRows.Any(row => row.IsDriveFolder);
+
+    /// <summary>Resolved move destination (falls back to the relocate root).</summary>
+    public string MoveDestinationRoot => ResolveMoveDestination();
+
+    public bool MoveDestinationValid
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_moveDestination))
+            {
+                return true;
+            }
+
+            try
+            {
+                var full = System.IO.Path.GetFullPath(_moveDestination);
+                return !full.Equals(System.IO.Path.GetPathRoot(full), StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     public ICommand CreatePlanCommand { get; }
     public ICommand SelectSafeCommand { get; }
     public ICommand ClearSelectionCommand { get; }
+    public ICommand BrowseDestinationCommand { get; }
 
     public void Load(ScanResult result)
     {
@@ -314,14 +366,9 @@ public sealed class ResultsViewModel : ObservableObject
         SearchText = string.Empty;
         ApplyFilter();
         UpdateSelection();
-    }
-
-    public void EnsureDemoData()
-    {
-        if (_result is null)
-        {
-            Load(Core.Sample.DemoData.CreateScanResult());
-        }
+        OnPropertyChanged(nameof(HasData));
+        OnPropertyChanged(nameof(HasDriveFolders));
+        OnPropertyChanged(nameof(EmptyStateText));
     }
 
     public void SelectOnly(string categoryId)
@@ -367,7 +414,8 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void CreatePlan()
     {
-        var preview = _result?.IsPreview ?? true;
+        var preview = _result?.IsPreview ?? false;
+        var destination = ResolveMoveDestination();
         var actions = new List<CleanupAction>();
 
         foreach (var row in _allRows)
@@ -399,6 +447,19 @@ public sealed class ResultsViewModel : ObservableObject
                         actions.Add(appAction);
                     }
                 }
+                else if (CleanupPlanner.IsDriveFolderCategory(row.Id))
+                {
+                    if (CleanupPlanner.CreateMoveAction(
+                            row.Category,
+                            row.Category.Path,
+                            row.Category.SizeBytes,
+                            preview,
+                            destination,
+                            RuleCatalog.Default) is { } moveAction)
+                    {
+                        actions.Add(moveAction);
+                    }
+                }
                 else
                 {
                     actions.AddRange(CleanupPlanner.CreateActions(new[] { row.Category }, preview, RuleCatalog.Default));
@@ -412,6 +473,37 @@ public sealed class ResultsViewModel : ObservableObject
         }
 
         CreatePlanRequested?.Invoke(actions, preview);
+    }
+
+    private string ResolveMoveDestination()
+    {
+        if (!string.IsNullOrWhiteSpace(_moveDestination))
+        {
+            try
+            {
+                return System.IO.Path.GetFullPath(_moveDestination);
+            }
+            catch
+            {
+                // fall through to the default below
+            }
+        }
+
+        return _relocateRoot;
+    }
+
+    private void BrowseDestination()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = LocalizationService.T("Results.ChooseMoveDestination"),
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            MoveDestination = dialog.FolderName;
+        }
     }
 
     private void ApplyFilter()
@@ -435,6 +527,8 @@ public sealed class ResultsViewModel : ObservableObject
 
             Rows.Add(row);
         }
+
+        OnPropertyChanged(nameof(EmptyStateText));
     }
 
     private void SelectSafe()

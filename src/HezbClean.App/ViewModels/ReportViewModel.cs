@@ -31,6 +31,7 @@ public sealed class ReportViewModel : ObservableObject
 {
     private readonly ReportExporter _exporter;
     private ExecutionReport? _report;
+    private bool _hasReport;
     private string _statusMessage = string.Empty;
 
     public ReportViewModel(ReportExporter exporter)
@@ -63,6 +64,8 @@ public sealed class ReportViewModel : ObservableObject
 
     public bool IsPreview { get; private set; }
 
+    public bool HasReport => _hasReport;
+
     public ICommand ExportCsvCommand { get; }
     public ICommand ExportJsonCommand { get; }
     public ICommand ExportHtmlCommand { get; }
@@ -72,6 +75,8 @@ public sealed class ReportViewModel : ObservableObject
     {
         _report = report;
         IsPreview = isPreview;
+        _hasReport = true;
+        OnPropertyChanged(nameof(HasReport));
         Rows.Clear();
         foreach (var step in report.Steps)
         {

@@ -4,9 +4,9 @@
 
     <sys:String x:Key="App.Name">Hezb Clean</sys:String>
     <sys:String x:Key="App.Tagline">Windows disk care</sys:String>
-    <sys:String x:Key="App.Version">Version 0.1 · UI demo</sys:String>
-    <sys:String x:Key="App.DemoBadge">DEMO</sys:String>
-    <sys:String x:Key="App.DemoTitle">Sample data · real engine comes next</sys:String>
+    <sys:String x:Key="App.Version">Version 1.0</sys:String>
+    <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
+    <sys:String x:Key="App.DemoTitle">Preview run · nothing was changed on disk</sys:String>
 
     <sys:String x:Key="Nav.Dashboard">Overview</sys:String>
     <sys:String x:Key="Nav.Scan">Scan</sys:String>
@@ -36,7 +36,6 @@
     <sys:String x:Key="Dash.UsedSpace">Used</sys:String>
     <sys:String x:Key="Dash.Recoverable">Recoverable</sys:String>
     <sys:String x:Key="Dash.LastScan">Last scan</sys:String>
-    <sys:String x:Key="Dash.LastScanValue">Today · 15:40</sys:String>
     <sys:String x:Key="Dash.LastScanAt">Today · {0}</sys:String>
     <sys:String x:Key="Dash.ScanNow">Scan now</sys:String>
     <sys:String x:Key="Dash.QuickWins">Quick wins</sys:String>
@@ -83,10 +82,16 @@
     <sys:String x:Key="Results.FilterDangerous">Dangerous</sys:String>
     <sys:String x:Key="Results.FilterKeep">Keep</sys:String>
     <sys:String x:Key="Results.Empty">No groups match the current filter.</sys:String>
+    <sys:String x:Key="Results.NoScan">No scan results yet. Run a scan to find junk.</sys:String>
     <sys:String x:Key="Results.LastScanValue">Last scan: {0}</sys:String>
     <sys:String x:Key="Results.ItemsValue">{0} items</sys:String>
     <sys:String x:Key="Results.SelectSafe">Select safe groups</sys:String>
     <sys:String x:Key="Results.ClearSelection">Clear selection</sys:String>
+    <sys:String x:Key="Results.MoveDestination">Move destination folder</sys:String>
+    <sys:String x:Key="Results.MoveDestinationHint">Folders on the data drive are moved here and a junction is created at the old location.</sys:String>
+    <sys:String x:Key="Results.MoveDestinationInvalid">The move destination is invalid.</sys:String>
+    <sys:String x:Key="Results.BrowseFolder">Browse…</sys:String>
+    <sys:String x:Key="Results.ChooseMoveDestination">Choose the destination folder for moved items</sys:String>
     <sys:String x:Key="Results.SearchHint">Search by name or path…</sys:String>
 
     <sys:String x:Key="Details.Title">Category details</sys:String>
@@ -96,7 +101,7 @@
     <sys:String x:Key="Details.AddToPlan">Add to plan</sys:String>
     <sys:String x:Key="Details.OpenFolder">Open folder</sys:String>
     <sys:String x:Key="Details.Back">Back to results</sys:String>
-    <sys:String x:Key="Details.PathMissing">This path does not exist on this machine (sample data).</sys:String>
+    <sys:String x:Key="Details.PathMissing">This path no longer exists on this machine.</sys:String>
     <sys:String x:Key="Details.Open">Open</sys:String>
     <sys:String x:Key="Details.ItemsValue">{0} items</sys:String>
     <sys:String x:Key="Details.AddItemToPlan">Add to clean plan</sys:String>
@@ -140,7 +145,7 @@
     <sys:String x:Key="Exec.DoneMessage">Processed</sys:String>
     <sys:String x:Key="Exec.SkipLockedMessage">Some files are in use</sys:String>
     <sys:String x:Key="Exec.SkipAdminMessage">Skipped: requires the admin helper (not enabled yet).</sys:String>
-    <sys:String x:Key="Exec.SkipPreviewMessage">Skipped: preview data (demo).</sys:String>
+    <sys:String x:Key="Exec.SkipPreviewMessage">Skipped: preview run (no changes made).</sys:String>
     <sys:String x:Key="Exec.SkipProcessMessage">Skipped: a related app is running.</sys:String>
     <sys:String x:Key="Exec.SkipMissingMessage">Skipped: folder not found.</sys:String>
     <sys:String x:Key="Exec.SkipProtectedMessage">Skipped: protected system path.</sys:String>
@@ -162,7 +167,8 @@
     <sys:String x:Key="Report.ExportHtml">Export HTML</sys:String>
     <sys:String x:Key="Report.Rescan">Scan again</sys:String>
     <sys:String x:Key="Report.SavedTo">Saved: {0}</sys:String>
-    <sys:String x:Key="Report.DemoNote">Sample report · simulated numbers</sys:String>
+    <sys:String x:Key="Report.DemoNote">Preview run · no changes were written to disk</sys:String>
+    <sys:String x:Key="Report.NoReport">No cleanup has run yet. Scan, build a plan and apply it to see the report here.</sys:String>
     <sys:String x:Key="Report.Action">Action</sys:String>
     <sys:String x:Key="Report.Size">Size</sys:String>
     <sys:String x:Key="Report.Status">Status</sys:String>
@@ -183,6 +189,14 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Automatically run a quick scan of the selected drive.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Off</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Every {0} hours</sys:String>
+    <sys:String x:Key="Settings.AdminCleanup">Windows cleanup (admin)</sys:String>
+    <sys:String x:Key="Settings.AdminCleanupHint">Maximum time allowed for each system cleanup step.</sys:String>
+    <sys:String x:Key="Settings.AdminDismAnalyze">DISM analyze</sys:String>
+    <sys:String x:Key="Settings.AdminDismAnalyzeHint">Analyze the component store before cleaning.</sys:String>
+    <sys:String x:Key="Settings.AdminDismCleanup">DISM cleanup</sys:String>
+    <sys:String x:Key="Settings.AdminDismCleanupHint">Clean the component store (slow on older machines).</sys:String>
+    <sys:String x:Key="Settings.AdminDiskCleanup">Disk Cleanup</sys:String>
+    <sys:String x:Key="Settings.AdminDiskCleanupHint">Run cleanmgr for Windows Update items.</sys:String>
     <sys:String x:Key="Settings.Exclusions">Exclusions</sys:String>
     <sys:String x:Key="Settings.ExclusionsHint">One path or glob per line.</sys:String>
     <sys:String x:Key="Settings.Safety">Safety</sys:String>
@@ -196,7 +210,7 @@
     <sys:String x:Key="Settings.LogsPath">Logs</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Open logs folder</sys:String>
     <sys:String x:Key="Settings.About">About</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Clean 0.1 · UI demo. All runtime data is stored on drive H.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Clean 1.0. All runtime data is stored in {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Dev caches</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — re-downloaded on build.</sys:String>
@@ -232,7 +246,7 @@
     <sys:String x:Key="Act.Docker.Title">Delete Docker data</sys:String>
     <sys:String x:Key="Act.Docker.Detail">Remove the virtual disk with images/containers/volumes; Docker starts empty.</sys:String>
     <sys:String x:Key="Act.Android.Title">Remove old Android</sys:String>
-    <sys:String x:Key="Act.Android.Detail">Delete the Pixel 3a AVD and unused Android SDK.</sys:String>
+    <sys:String x:Key="Act.Android.Detail">Delete unused emulator AVDs and the Android SDK.</sys:String>
     <sys:String x:Key="Act.AppCaches.Title">Clean app caches</sys:String>
     <sys:String x:Key="Act.AppCaches.Detail">Clear Clipchamp/CapCut/Zalo/JetBrains caches; keep project data.</sys:String>
     <sys:String x:Key="Act.Windows.Title">Clean Windows components</sys:String>

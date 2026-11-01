@@ -37,7 +37,8 @@ public sealed class RuleCatalog
         var expanded = Environment.ExpandEnvironmentVariables(pattern);
         foreach (var path in ExpandWildcards(expanded))
         {
-            if (Directory.Exists(path) || File.Exists(path))
+            if ((Directory.Exists(path) || File.Exists(path)) &&
+                !path.TrimEnd('\\', '/').Split('\\', '/').Last().Equals("pagefile.sys", StringComparison.OrdinalIgnoreCase))
             {
                 yield return path;
             }
@@ -213,7 +214,7 @@ public sealed class RuleCatalog
                 "Cat.Windows.Desc",
                 SafetyLevel.Caution,
                 true,
-                new[] { @"C:\$WinREAgent", @"C:\$SysReset", @"C:\hiberfil.sys" },
+                new[] { SystemPaths.WinReAgent, SystemPaths.SysReset, SystemPaths.HibernationFile },
                 Array.Empty<string>(),
                 Array.Empty<string>(),
                 "Act.Windows.Title",

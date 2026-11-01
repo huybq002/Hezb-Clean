@@ -6,7 +6,18 @@
              mc:Ignorable="d">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,2,0">
-            <Border Style="{StaticResource SuccessCallout}" Padding="24">
+            <Border Style="{StaticResource Card}" Padding="32" Margin="0,0,0,0"
+                    Visibility="{Binding HasReport, Converter={StaticResource InverseBoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}"
+                               Foreground="{StaticResource BlueBrush}" Margin="0,1,12,0" />
+                    <TextBlock Text="{DynamicResource Report.NoReport}" Style="{StaticResource Muted}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SuccessCallout}" Padding="24"
+                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -66,7 +77,8 @@
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource Card}" Padding="0" Margin="0,16,0,0">
+            <Border Style="{StaticResource Card}" Padding="0" Margin="0,16,0,0"
+                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -124,11 +136,14 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal">
                         <Button Content="{DynamicResource Report.ExportCsv}" Command="{Binding ExportCsvCommand}"
-                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
                         <Button Content="{DynamicResource Report.ExportJson}" Command="{Binding ExportJsonCommand}"
-                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
                         <Button Content="{DynamicResource Report.ExportHtml}" Command="{Binding ExportHtmlCommand}"
-                                Style="{StaticResource SecondaryButton}" />
+                                Style="{StaticResource SecondaryButton}"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                     <Button Content="{DynamicResource Report.Rescan}" Command="{Binding RescanCommand}"
                             Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" />
