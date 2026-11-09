@@ -1,83 +1,73 @@
 using System.IO;
-using System.Runtime.InteropServices;
+using System.IO.Enumeration;
 
 namespace HezbClean.Core.Scanning;
 
-public sealed record FileEntry(string Name, string FullPath, long Size, bool IsDirectory, bool IsReparsePoint);
+public sealed record FileEntry(
+    string Name,
+    string FullPath,
+    long Size,
+    bool IsDirectory,
+    bool IsReparsePoint,
+    bool IsReadOnly = false);
 
 public sealed record ScanMeasurement(long Bytes, int Files);
 
 public static class FastScanner
 {
-    private const int FindExInfoBasic = 1;
-    private const int FindExSearchNameMatch = 0;
-    private const int FindFirstExLargeFetch = 2;
-    private const uint AttributeDirectory = 0x10;
-    private const uint AttributeReparsePoint = 0x400;
-
-    private static readonly IntPtr InvalidHandle = new(-1);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct Win32FindData
+    // FileSystemEnumerable handles long paths (> MAX_PATH) natively and only
+    // allocates the strings the transform asks for. Hidden/system entries must
+    // be included: caches and temp folders are full of them.
+    private static readonly EnumerationOptions Options = new()
     {
-        public uint FileAttributes;
-        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint Reserved0;
-        public uint Reserved1;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string FileName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
-        public string AlternateFileName;
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr FindFirstFileExW(
-        string fileName,
-        int infoLevelId,
-        out Win32FindData findFileData,
-        int searchOp,
-        IntPtr searchFilter,
-        int additionalFlags);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool FindNextFileW(IntPtr findHandle, out Win32FindData findFileData);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool FindClose(IntPtr findHandle);
+        RecurseSubdirectories = false,
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0,
+        ReturnSpecialDirectories = false,
+        BufferSize = 64 * 1024
+    };
 
     public static IEnumerable<FileEntry> Enumerate(string directory, CancellationToken cancellationToken)
     {
-        var pattern = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + "\\*";
-        var handle = FindFirstFileExW(pattern, FindExInfoBasic, out var data, FindExSearchNameMatch, IntPtr.Zero, FindFirstExLargeFetch);
-        if (handle == InvalidHandle)
+        IEnumerator<FileEntry>? enumerator = null;
+        try
+        {
+            enumerator = new FileSystemEnumerable<FileEntry>(directory, ToEntry, Options).GetEnumerator();
+        }
+        catch
+        {
+            // missing, inaccessible or invalid directory: nothing to enumerate
+        }
+
+        if (enumerator is null)
         {
             yield break;
         }
 
-        try
+        using (enumerator)
         {
-            do
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (data.FileName is "." or "..")
+
+                bool hasNext;
+                try
                 {
-                    continue;
+                    hasNext = enumerator.MoveNext();
+                }
+                catch
+                {
+                    // directory vanished or became unreadable mid-enumeration
+                    yield break;
                 }
 
-                var isDirectory = (data.FileAttributes & AttributeDirectory) != 0;
-                var isReparse = (data.FileAttributes & AttributeReparsePoint) != 0;
-                var size = ((long)data.FileSizeHigh << 32) + data.FileSizeLow;
-                yield return new FileEntry(data.FileName, Path.Combine(directory, data.FileName), size, isDirectory, isReparse);
+                if (!hasNext)
+                {
+                    yield break;
+                }
+
+                yield return enumerator.Current;
             }
-            while (FindNextFileW(handle, out data));
-        }
-        finally
-        {
-            FindClose(handle);
         }
     }
 
@@ -129,5 +119,41 @@ public static class FastScanner
         }
 
         return new ScanMeasurement(totalBytes, files);
+    }
+
+    /// <summary>
+    /// Measures many items with bounded parallelism. <paramref name="onMeasured"/>
+    /// runs on worker threads, concurrently; callers synchronize their own state.
+    /// </summary>
+    public static Task MeasureAllAsync<T>(
+        IEnumerable<T> items,
+        int parallelism,
+        Func<T, CancellationToken, ScanMeasurement> measure,
+        Action<T, ScanMeasurement> onMeasured,
+        CancellationToken cancellationToken)
+    {
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = Math.Max(1, parallelism),
+            CancellationToken = cancellationToken
+        };
+
+        return Parallel.ForEachAsync(items, options, (item, token) =>
+        {
+            onMeasured(item, measure(item, token));
+            return ValueTask.CompletedTask;
+        });
+    }
+
+    private static FileEntry ToEntry(ref FileSystemEntry entry)
+    {
+        var attributes = entry.Attributes;
+        return new FileEntry(
+            entry.FileName.ToString(),
+            entry.ToFullPath(),
+            entry.Length,
+            entry.IsDirectory,
+            (attributes & FileAttributes.ReparsePoint) != 0,
+            (attributes & FileAttributes.ReadOnly) != 0);
     }
 }

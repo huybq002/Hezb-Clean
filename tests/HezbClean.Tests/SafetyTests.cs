@@ -43,6 +43,29 @@ public sealed class SafetyTests : IDisposable
     }
 
     [Fact]
+    public void FastScanner_And_Deleter_HandlePathsBeyondMaxPath()
+    {
+        var deep = _root;
+        while (deep.Length < 320)
+        {
+            deep = Path.Combine(deep, new string('d', 40));
+        }
+
+        Directory.CreateDirectory(deep);
+        var file = Path.Combine(deep, "deep.bin");
+        File.WriteAllBytes(file, new byte[512]);
+        File.SetAttributes(file, FileAttributes.ReadOnly | FileAttributes.Hidden);
+
+        var measurement = FastScanner.Measure(_root, CancellationToken.None);
+        Assert.Equal(512, measurement.Bytes);
+        Assert.Equal(1, measurement.Files);
+
+        var summary = SafeFileDeleter.DeleteContents(_root, Array.Empty<string>(), CancellationToken.None);
+        Assert.Equal(1, summary.FilesDeleted);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
     public void SafeFileDeleter_DeletesOnlyTargetContents()
     {
         var target = Path.Combine(_root, "target");

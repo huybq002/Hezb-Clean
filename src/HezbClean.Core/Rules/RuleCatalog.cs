@@ -10,7 +10,15 @@ public sealed class RuleCatalog
     public RuleCatalog(IEnumerable<ScanRule> rules)
     {
         All = rules.ToList();
+        _byId = new Dictionary<string, ScanRule>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in All)
+        {
+            // first rule wins, matching the previous FirstOrDefault lookup
+            _byId.TryAdd(rule.CategoryId, rule);
+        }
     }
+
+    private readonly Dictionary<string, ScanRule> _byId;
 
     private RuleCatalog()
         : this(BuildRules())
@@ -21,7 +29,7 @@ public sealed class RuleCatalog
 
     public ScanRule? GetRule(string categoryId)
     {
-        return All.FirstOrDefault(r => r.CategoryId.Equals(categoryId, StringComparison.OrdinalIgnoreCase));
+        return _byId.TryGetValue(categoryId, out var rule) ? rule : null;
     }
 
     public IReadOnlyList<string> ExpandRoots(ScanRule rule)
@@ -81,6 +89,15 @@ public sealed class RuleCatalog
 
     private static IReadOnlyList<ScanRule> BuildRules()
     {
+        // Chromium-family cache folders, shared by browsers and WebView2-based apps.
+        // A local, not a static field: Default is built during static
+        // initialization, before later static fields are assigned.
+        var chromiumCacheDirs = new[]
+        {
+            "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache",
+            "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "Media Cache"
+        };
+
         const string chrome = @"%LOCALAPPDATA%\Google\Chrome\User Data";
         const string edge = @"%LOCALAPPDATA%\Microsoft\Edge\User Data";
         const string coc = @"%LOCALAPPDATA%\CocCoc\Browser\User Data";
@@ -96,7 +113,7 @@ public sealed class RuleCatalog
             $@"{edge}\component_crx_cache"
         };
 
-        foreach (var cacheDir in new[] { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "Media Cache" })
+        foreach (var cacheDir in chromiumCacheDirs)
         {
             browserRoots.Add($@"{chrome}\*\{cacheDir}");
             browserRoots.Add($@"{edge}\*\{cacheDir}");
@@ -107,7 +124,7 @@ public sealed class RuleCatalog
         browserRoots.Add($@"{coc}\Default\GPUCache");
 
         var appDataRoots = new List<string>();
-        foreach (var cacheDir in new[] { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "Media Cache" })
+        foreach (var cacheDir in chromiumCacheDirs)
         {
             appDataRoots.Add($@"%LOCALAPPDATA%\Packages\Clipchamp.Clipchamp_yxz26nhyzhsrt\LocalState\EBWebView\*\{cacheDir}");
         }

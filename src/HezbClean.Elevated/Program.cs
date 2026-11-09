@@ -153,6 +153,12 @@ static AdminOperationResult RunOperation(AdminOperationRequest request, StringBu
             return RunDiskCleanup(log, request.TimeoutMinutes ?? 20);
         case AdminOperation.DeleteWindowsLeftovers:
             return DeleteWindowsLeftovers(log);
+        case AdminOperation.DefenderListThreats:
+            return DefenderListThreats(log);
+        case AdminOperation.DeleteThreatFiles:
+            return DeleteThreatFiles(request.Paths ?? Array.Empty<string>(), log);
+        case AdminOperation.DeleteAutorunValues:
+            return DeleteAutorunValues(request.Paths ?? Array.Empty<string>(), log);
         default:
             return new AdminOperationResult(request.Operation, false, "unsupported operation", string.Empty);
     }
@@ -309,4 +315,138 @@ static AdminOperationResult DeleteWindowsLeftovers(StringBuilder log)
         failed == 0,
         $"deleted={deleted} missing={missing} failed={failed}",
         log.ToString());
+}
+
+static AdminOperationResult DefenderListThreats(StringBuilder log)
+{
+    try
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var (exitCode, stdout, stderr) = ProcessTools.RunCapturedAsync(
+                "powershell",
+                $"-NoProfile -NonInteractive -Command \"{HezbClean.Core.Security.DefenderClient.ThreatQueryScript}\"",
+                timeout.Token,
+                killOnCancel: true)
+            .GetAwaiter()
+            .GetResult();
+
+        log.AppendLine($"Get-MpThreat exit={exitCode}");
+        if (!string.IsNullOrWhiteSpace(stderr))
+        {
+            log.AppendLine(stderr.Trim());
+        }
+
+        // Output carries only stdout: the caller parses it as JSON.
+        return exitCode == 0
+            ? new AdminOperationResult(AdminOperation.DefenderListThreats, true, "ok", stdout.Trim())
+            : new AdminOperationResult(AdminOperation.DefenderListThreats, false, stderr.Trim(), string.Empty);
+    }
+    catch (Exception exception)
+    {
+        log.AppendLine(exception.ToString());
+        return new AdminOperationResult(AdminOperation.DefenderListThreats, false, exception.Message, string.Empty);
+    }
+}
+
+// Output format, one line per target: "ok|<target>" or "fail|<target>|<message>".
+// Paths were already checked by AdminJobValidator; they are re-checked here
+// right before use because the job file is user-writable.
+static AdminOperationResult DeleteThreatFiles(IReadOnlyList<string> paths, StringBuilder log)
+{
+    var output = new StringBuilder();
+    var failed = 0;
+
+    foreach (var path in paths)
+    {
+        var error = AdminJobValidator.ValidateFilePath(path);
+        if (error is null)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    var attributes = File.GetAttributes(path);
+                    if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    {
+                        error = "not a regular file";
+                    }
+                    else
+                    {
+                        File.SetAttributes(path, FileAttributes.Normal);
+                        File.Delete(path);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+            }
+        }
+
+        if (error is null)
+        {
+            output.AppendLine($"ok|{path}");
+            log.AppendLine($"deleted {path}");
+        }
+        else
+        {
+            failed++;
+            output.AppendLine($"fail|{path}|{error.Replace('\n', ' ').Replace('\r', ' ')}");
+            log.AppendLine($"failed {path}: {error}");
+        }
+    }
+
+    return new AdminOperationResult(
+        AdminOperation.DeleteThreatFiles,
+        failed == 0,
+        $"deleted={paths.Count - failed} failed={failed}",
+        output.ToString());
+}
+
+static AdminOperationResult DeleteAutorunValues(IReadOnlyList<string> values, StringBuilder log)
+{
+    var output = new StringBuilder();
+    var failed = 0;
+
+    foreach (var value in values)
+    {
+        string? error = null;
+        var reference = HezbClean.Core.Security.RegistryValueRef.Parse(value);
+        if (reference is null ||
+            !HezbClean.Core.Security.HeuristicScanner.AllowedAutorunSubKeys.Contains(reference.SubKey, StringComparer.OrdinalIgnoreCase))
+        {
+            error = "not an autorun value";
+        }
+        else
+        {
+            try
+            {
+                var root = reference.IsMachineWide ? Microsoft.Win32.Registry.LocalMachine : Microsoft.Win32.Registry.CurrentUser;
+                using var key = root.OpenSubKey(reference.SubKey, writable: true);
+                key?.DeleteValue(reference.ValueName, throwOnMissingValue: false);
+            }
+            catch (Exception exception)
+            {
+                error = exception.Message;
+            }
+        }
+
+        if (error is null)
+        {
+            output.AppendLine($"ok|{value}");
+            log.AppendLine($"deleted value {value}");
+        }
+        else
+        {
+            failed++;
+            output.AppendLine($"fail|{value}|{error.Replace('\n', ' ').Replace('\r', ' ')}");
+            log.AppendLine($"failed value {value}: {error}");
+        }
+    }
+
+    return new AdminOperationResult(
+        AdminOperation.DeleteAutorunValues,
+        failed == 0,
+        $"deleted={values.Count - failed} failed={failed}",
+        output.ToString());
 }

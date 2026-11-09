@@ -17,6 +17,32 @@ public sealed class BytesToSizeConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
+public sealed class SeverityToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var severity = value is HezbClean.Core.Security.ThreatSeverity level
+            ? level
+            : HezbClean.Core.Security.ThreatSeverity.Low;
+        var foreground = string.Equals(parameter as string, "Fg", StringComparison.OrdinalIgnoreCase);
+
+        var key = (severity, foreground) switch
+        {
+            (HezbClean.Core.Security.ThreatSeverity.Low, false) => "BlueSoftBrush",
+            (HezbClean.Core.Security.ThreatSeverity.Low, true) => "BlueBrush",
+            (HezbClean.Core.Security.ThreatSeverity.Medium, false) => "AmberSoftBrush",
+            (HezbClean.Core.Security.ThreatSeverity.Medium, true) => "AmberBrush",
+            (_, false) => "RedSoftBrush",
+            _ => "RedBrush"
+        };
+
+        return Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 public sealed class SafetyToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

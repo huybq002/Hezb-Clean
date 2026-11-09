@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using HezbClean.Core.Models;
@@ -59,25 +58,15 @@ public static class AppInventory
 
     public static async Task<ScanCategory?> DetectAppsCategory(CancellationToken cancellationToken)
     {
-        var items = new List<ScanItem>();
+        // Store (PowerShell) and Win32 (registry + disk) inventories are
+        // independent: run them concurrently. Each must never break a scan.
+        var storeTask = SafeDetectAsync(() => DetectStoreAppsAsync(cancellationToken));
+        var win32Task = SafeDetectAsync(() => DetectWin32AppsAsync(cancellationToken));
+        await Task.WhenAll(storeTask, win32Task).ConfigureAwait(false);
 
-        try
-        {
-            items.AddRange(await DetectStoreAppsAsync(cancellationToken).ConfigureAwait(false));
-        }
-        catch
-        {
-            // app inventory must never break a scan
-        }
-
-        try
-        {
-            items.AddRange(await DetectWin32AppsAsync(cancellationToken).ConfigureAwait(false));
-        }
-        catch
-        {
-            // registry inventory must never break a scan
-        }
+        var items = new List<ScanItem>(storeTask.Result.Count + win32Task.Result.Count);
+        items.AddRange(storeTask.Result);
+        items.AddRange(win32Task.Result);
 
         if (items.Count == 0)
         {
@@ -96,6 +85,18 @@ public static class AppInventory
             false,
             items[0].Path,
             items);
+    }
+
+    private static async Task<List<ScanItem>> SafeDetectAsync(Func<Task<List<ScanItem>>> detect)
+    {
+        try
+        {
+            return await Task.Run(detect).ConfigureAwait(false);
+        }
+        catch
+        {
+            return new List<ScanItem>();
+        }
     }
 
     private static async Task<List<ScanItem>> DetectStoreAppsAsync(CancellationToken cancellationToken)
@@ -175,29 +176,14 @@ public static class AppInventory
             return list;
         }
 
+        // Each index is written by exactly one worker: no lock needed.
         var measurements = new long[candidates.Count];
-        var sync = new object();
-        using var gate = new SemaphoreSlim(4);
-        var tasks = candidates.Select(async (candidate, index) =>
-        {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var measurement = await Task.Run(
-                    () => FastScanner.Measure(candidate.InstallLocation, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
-                lock (sync)
-                {
-                    measurements[index] = measurement.Bytes;
-                }
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }).ToList();
-
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        await FastScanner.MeasureAllAsync(
+            Enumerable.Range(0, candidates.Count),
+            4,
+            (index, token) => FastScanner.Measure(candidates[index].InstallLocation, token),
+            (index, measurement) => measurements[index] = measurement.Bytes,
+            cancellationToken).ConfigureAwait(false);
 
         for (var index = 0; index < candidates.Count; index++)
         {
@@ -278,24 +264,42 @@ public static class AppInventory
 
         // Publishers often omit EstimatedSize (WinRAR, JetBrains IDEs, CapCut, OBS,
         // FFmpeg, EvoX, ...). Measure InstallLocation — or, failing that, the
-        // uninstaller's own directory — so those apps are still visible.
-        var measureJobs = candidates
-            .Select((candidate, index) => (Index: index, Root: ResolveMeasureRoot(candidate.Location, candidate.Command)))
-            .Where(job => job.Root is not null)
-            .ToList();
+        // uninstaller's own directory — so those apps are still visible. Apps
+        // that already report EstimatedSize are not walked on disk.
+        var measureJobs = new List<(int Index, string? Root)>();
+        for (var index = 0; index < candidates.Count; index++)
+        {
+            var candidate = candidates[index];
+            var root = ResolveMeasureRoot(candidate.Location, candidate.Command);
+            if (root is null)
+            {
+                continue;
+            }
+
+            if (candidate.SizeBytes > 0)
+            {
+                // Keep a usable path even when the registry omits InstallLocation.
+                if (string.IsNullOrWhiteSpace(candidate.Location))
+                {
+                    candidate.Location = root;
+                    candidates[index] = candidate;
+                }
+
+                continue;
+            }
+
+            measureJobs.Add((index, root));
+        }
 
         if (measureJobs.Count > 0)
         {
             var sync = new object();
-            using var gate = new SemaphoreSlim(4);
-            var tasks = measureJobs.Select(async job =>
-            {
-                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
+            await FastScanner.MeasureAllAsync(
+                measureJobs,
+                4,
+                (job, token) => FastScanner.Measure(job.Root!, token),
+                (job, measurement) =>
                 {
-                    var measurement = await Task.Run(
-                        () => FastScanner.Measure(job.Root!, cancellationToken),
-                        cancellationToken).ConfigureAwait(false);
                     lock (sync)
                     {
                         var updated = candidates[job.Index];
@@ -309,14 +313,8 @@ public static class AppInventory
 
                         candidates[job.Index] = updated;
                     }
-                }
-                finally
-                {
-                    gate.Release();
-                }
-            }).ToList();
-
-            await Task.WhenAll(tasks).ConfigureAwait(false);
+                },
+                cancellationToken).ConfigureAwait(false);
         }
 
         var byName = new Dictionary<string, (string Name, string Command, string Location, long SizeBytes)>(
@@ -370,7 +368,7 @@ public static class AppInventory
             return location;
         }
 
-        var executable = TryExtractExecutablePath(command);
+        var executable = CommandLine.TryExtractExecutable(command);
         if (executable is null)
         {
             return null;
@@ -382,55 +380,16 @@ public static class AppInventory
             : null;
     }
 
-    private static string? TryExtractExecutablePath(string command)
-    {
-        var candidate = command.Trim();
-        if (candidate.StartsWith('"'))
-        {
-            var end = candidate.IndexOf('"', 1);
-            return end > 1 ? candidate[1..end] : null;
-        }
-
-        // No quotes (e.g. "C:\Program Files (x86)\Garena\...\uninst.exe"):
-        // try progressively longer space-separated prefixes until one exists.
-        var parts = candidate.Split(' ');
-        for (var length = parts.Length; length >= 1; length--)
-        {
-            var joined = string.Join(' ', parts.Take(length));
-            if (File.Exists(joined) || Directory.Exists(joined))
-            {
-                return joined;
-            }
-        }
-
-        return null;
-    }
-
     private static async Task<string> RunPowerShellAsync(string script, CancellationToken cancellationToken)
     {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = "powershell",
-                Arguments = $"-NoProfile -NonInteractive -Command \"{script}\"",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            }
-        };
-
-        process.Start();
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        while (!process.WaitForExit(1000))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-
-        await stderrTask.ConfigureAwait(false);
-        return (await stdoutTask.ConfigureAwait(false)).Trim();
+        // Read-only query: safe to kill when the scan is cancelled.
+        var (_, stdout, _) = await ProcessTools.RunCapturedAsync(
+                "powershell",
+                $"-NoProfile -NonInteractive -Command \"{script}\"",
+                cancellationToken,
+                killOnCancel: true)
+            .ConfigureAwait(false);
+        return stdout.Trim();
     }
 
     private static string GetString(JsonElement element, string property)

@@ -156,11 +156,12 @@ public sealed class CategoryDetailViewModel : ObservableObject
     {
         _category = category;
         Items.Clear();
+        var isTargetAllowed = CleanupPlanner.CreateTargetFilter(category.Id, RuleCatalog.Default);
         foreach (var item in category.Items)
         {
             var canDelete = category.Id.Equals("apps", StringComparison.OrdinalIgnoreCase) ||
                             isPreview ||
-                            CleanupPlanner.IsTargetAllowed(category.Id, item.Path, RuleCatalog.Default);
+                            isTargetAllowed(item.Path);
             var canMove = canDelete &&
                           Directory.Exists(item.Path) &&
                           !item.Path.StartsWith(_relocateRoot, StringComparison.OrdinalIgnoreCase);

@@ -20,23 +20,7 @@ public static class SafetyGuards
                 return true;
             }
 
-            foreach (var protectedPath in ProtectedPaths())
-            {
-                if (string.IsNullOrWhiteSpace(protectedPath))
-                {
-                    continue;
-                }
-
-                var normalized = Path.GetFullPath(protectedPath)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-                if (string.Equals(full, normalized, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return NormalizedProtectedPaths.Value.Contains(full);
         }
         catch
         {
@@ -60,6 +44,32 @@ public static class SafetyGuards
             return false;
         }
     }
+
+    // Known folders do not change during the process lifetime: resolve and
+    // normalize them once instead of on every IsProtectedPath call.
+    private static readonly Lazy<HashSet<string>> NormalizedProtectedPaths = new(() =>
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var protectedPath in ProtectedPaths())
+        {
+            if (string.IsNullOrWhiteSpace(protectedPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                set.Add(Path.GetFullPath(protectedPath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
+            catch
+            {
+                // an unresolvable known folder cannot match any real path
+            }
+        }
+
+        return set;
+    });
 
     private static IEnumerable<string> ProtectedPaths()
     {

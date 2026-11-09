@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
-    <RestorePackagesPath>H:\Projects\HezbClean\.nuget\packages</RestorePackagesPath>
+    <!-- Keep packages next to the repo (off the system drive) without hard-coding
+         a machine-specific absolute path. Override with -p:RestorePackagesPath=... -->
+    <RestorePackagesPath Condition="'$(RestorePackagesPath)' == ''">$(MSBuildThisFileDirectory).nuget\packages</RestorePackagesPath>
   </PropertyGroup>
 </Project>

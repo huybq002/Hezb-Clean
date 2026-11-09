@@ -10,6 +10,7 @@ using HezbClean.Core.Interfaces;
 using HezbClean.Core.Models;
 using HezbClean.Core.Rules;
 using HezbClean.Core.Scanning;
+using HezbClean.Core.Security;
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -17,6 +18,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly AppSettings _settings;
     private readonly IScanService _scanService;
     private readonly ICleanupExecutor _executor;
+    private readonly SecurityScanService _securityScanService;
+    private readonly ThreatRemover _threatRemover;
     private readonly ReportExporter _exporter = new();
     private object _currentViewModel = null!;
     private NavItemViewModel? _selectedNav;
@@ -26,13 +29,17 @@ public sealed class MainViewModel : ObservableObject
     private string _currentKey = "Dashboard";
     private readonly DispatcherTimer _scheduledTimer;
     private DateTime _nextScheduledScan;
+    private bool _scheduledScanRunning;
 
     public MainViewModel(SettingsService settingsService, AppSettings settings)
     {
         _settingsService = settingsService;
         _settings = settings;
         _scanService = new NativeScanService(RuleCatalog.Default, settings.Parallelism);
-        _executor = new RealCleanupExecutor(RuleCatalog.Default, new ElevatedAdminRunner(), settings);
+        var adminRunner = new ElevatedAdminRunner();
+        _executor = new RealCleanupExecutor(RuleCatalog.Default, adminRunner, settings);
+        _securityScanService = new SecurityScanService(adminRunner);
+        _threatRemover = new ThreatRemover(adminRunner);
         _scheduledTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _scheduledTimer.Tick += (_, _) => OnScheduledTick();
 
@@ -43,6 +50,7 @@ public sealed class MainViewModel : ObservableObject
             new("Results", "\uE8FD"),
             new("Plan", "\uE73E"),
             new("Report", "\uE8A5"),
+            new("Security", "\uE83D"),
             new("Settings", "\uE713")
         };
 
@@ -91,6 +99,7 @@ public sealed class MainViewModel : ObservableObject
     private ExecutionViewModel ExecVM { get; set; } = null!;
     private ReportViewModel ReportVM { get; set; } = null!;
     private SettingsViewModel SettingsVM { get; set; } = null!;
+    private SecurityViewModel SecurityVM { get; set; } = null!;
 
     public void NavigateFresh(string key)
     {
@@ -150,6 +159,9 @@ public sealed class MainViewModel : ObservableObject
                 break;
             case "settings":
                 ShowScreen("Settings");
+                break;
+            case "security":
+                ShowScreen("Security");
                 break;
             default:
                 ShowScreen("Dashboard");
@@ -293,6 +305,13 @@ public sealed class MainViewModel : ObservableObject
         ReportVM.RescanRequested += StartScan;
 
         SettingsVM = new SettingsViewModel(_settingsService, _settings, OnSettingsSaved);
+
+        // A Defender full scan can run for a long time: keep the running
+        // instance across language/settings rebuilds instead of orphaning it.
+        if (SecurityVM is not { IsBusy: true })
+        {
+            SecurityVM = new SecurityViewModel(_securityScanService, _threatRemover);
+        }
     }
 
     private void ShowScreen(string key)
@@ -312,6 +331,7 @@ public sealed class MainViewModel : ObservableObject
             "Settings" => SettingsVM,
             "Details" => DetailVM,
             "Execution" => ExecVM,
+            "Security" => SecurityVM,
             _ => DashboardVM
         };
 
@@ -408,11 +428,12 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RunScheduledScanAsync()
     {
-        if (ScanVM.IsScanning)
+        if (ScanVM.IsScanning || _scheduledScanRunning)
         {
             return;
         }
 
+        _scheduledScanRunning = true;
         try
         {
             var result = await _scanService.ScanAsync(
@@ -421,14 +442,32 @@ public sealed class MainViewModel : ObservableObject
                 null,
                 CancellationToken.None);
 
+            // A manual scan started meanwhile owns the results; drop this one.
+            if (ScanVM.IsScanning)
+            {
+                return;
+            }
+
             ScanLog.Write(result);
             DashboardVM.UpdateFromScan(result);
+
+            // Never swap the results out from under a plan, detail view or a
+            // running cleanup that was built from the current selection.
+            if (_currentKey is "Plan" or "Details" or "Execution")
+            {
+                return;
+            }
+
             ResultsVM.Load(result);
             IsDemo = false;
         }
         catch
         {
             // a scheduled scan failure must stay silent
+        }
+        finally
+        {
+            _scheduledScanRunning = false;
         }
     }
 }

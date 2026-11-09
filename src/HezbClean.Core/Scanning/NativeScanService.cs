@@ -17,7 +17,18 @@ public sealed class NativeScanService : IScanService
         _parallelism = Math.Clamp(parallelism, 1, 8);
     }
 
-    public async Task<ScanResult> ScanAsync(
+    public Task<ScanResult> ScanAsync(
+        string drive,
+        bool fullScan,
+        IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        // Root expansion and registry probes run synchronously before the first
+        // await; keep the whole scan off the caller's (UI) thread.
+        return Task.Run(() => ScanCoreAsync(drive, fullScan, progress, cancellationToken), cancellationToken);
+    }
+
+    private async Task<ScanResult> ScanCoreAsync(
         string drive,
         bool fullScan,
         IProgress<ScanProgress>? progress,
@@ -32,6 +43,12 @@ public sealed class NativeScanService : IScanService
             return await ScanDriveContentsAsync(normalizedDrive, started, progress, cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        // App inventory (PowerShell + registry + disk) is independent of the
+        // rule jobs: start it now so both run concurrently.
+        var appsTask = fullScan
+            ? AppInventory.DetectAppsCategory(cancellationToken)
+            : Task.FromResult<ScanCategory?>(null);
 
         var rules = _rules.All.Where(rule => fullScan || rule.SafeInQuickScan).ToList();
         var jobs = new List<(ScanRule Rule, string Root)>();
@@ -55,6 +72,8 @@ public sealed class NativeScanService : IScanService
 
         if (jobs.Count == 0)
         {
+            // Do not leave the inventory running unobserved in the background.
+            await appsTask.ConfigureAwait(false);
             return new ScanResult(drive, started, DateTimeOffset.Now, 0, 0, Array.Empty<ScanCategory>());
         }
 
@@ -66,44 +85,43 @@ public sealed class NativeScanService : IScanService
         long scannedBytes = 0;
         var scannedFiles = 0;
 
-        using var gate = new SemaphoreSlim(_parallelism);
-        var tasks = jobs.Select(async job =>
+        try
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var measurement = await Task.Run(
-                    () => FastScanner.Measure(job.Root, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
-
-                int done;
-                long bytes;
-                int files;
-                lock (sync)
+            await FastScanner.MeasureAllAsync(
+                jobs,
+                _parallelism,
+                (job, token) => FastScanner.Measure(job.Root, token),
+                (job, measurement) =>
                 {
-                    measurements.Add((job.Rule, job.Root, measurement));
-                    completed++;
-                    scannedBytes += measurement.Bytes;
-                    scannedFiles += measurement.Files;
-                    done = completed;
-                    bytes = scannedBytes;
-                    files = scannedFiles;
-                }
+                    int done;
+                    long bytes;
+                    int files;
+                    lock (sync)
+                    {
+                        measurements.Add((job.Rule, job.Root, measurement));
+                        completed++;
+                        scannedBytes += measurement.Bytes;
+                        scannedFiles += measurement.Files;
+                        done = completed;
+                        bytes = scannedBytes;
+                        files = scannedFiles;
+                    }
 
-                progress?.Report(new ScanProgress(
-                    done * 100d / jobs.Count,
-                    done < jobs.Count ? "Scan.PhaseEnumerating" : "Scan.PhaseAggregating",
-                    job.Root,
-                    bytes,
-                    files));
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }).ToList();
-
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+                    progress?.Report(new ScanProgress(
+                        done * 100d / jobs.Count,
+                        done < jobs.Count ? "Scan.PhaseEnumerating" : "Scan.PhaseAggregating",
+                        job.Root,
+                        bytes,
+                        files));
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Observe the inventory before propagating (e.g. cancellation).
+            await appsTask.ConfigureAwait(false);
+            throw;
+        }
 
         var categories = measurements
             .GroupBy(item => item.Rule)
@@ -129,7 +147,7 @@ public sealed class NativeScanService : IScanService
 
         if (fullScan)
         {
-            var appsCategory = await AppInventory.DetectAppsCategory(cancellationToken).ConfigureAwait(false);
+            var appsCategory = await appsTask.ConfigureAwait(false);
             if (appsCategory is not null)
             {
                 categories.Add(appsCategory);
@@ -206,28 +224,32 @@ public sealed class NativeScanService : IScanService
         }
 
         var sync = new object();
-        var measurements = new List<(string Name, string Path, ScanMeasurement Measurement)>();
+        var measurements = new List<(string Name, string Path, bool IsDirectory, ScanMeasurement Measurement)>();
         var completed = 0;
         long scannedBytes = 0;
         var scannedFiles = 0;
 
-        using var gate = new SemaphoreSlim(_parallelism);
-        var tasks = entries.Select(async entry =>
-        {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var measurement = entry.IsDirectory
-                    ? await Task.Run(() => FastScanner.Measure(entry.Path, cancellationToken), cancellationToken)
-                        .ConfigureAwait(false)
-                    : new ScanMeasurement(entry.Size, 1);
+        // The Recycle Bin and Windows.old are measured alongside the top-level
+        // entries instead of after them.
+        var recycleTask = MeasureSpecialCategoryAsync(root, "$Recycle.Bin", "recycle", "Recycle Bin",
+            "Cat.Recycle.Desc", false, cancellationToken);
+        var windowsOldTask = MeasureSpecialCategoryAsync(root, "Windows.old", "windowsold", "Windows.old",
+            "Cat.WindowsOld.Desc", true, cancellationToken);
 
+        var entriesTask = FastScanner.MeasureAllAsync(
+            entries,
+            _parallelism,
+            (entry, token) => entry.IsDirectory
+                ? FastScanner.Measure(entry.Path, token)
+                : new ScanMeasurement(entry.Size, 1),
+            (entry, measurement) =>
+            {
                 int done;
                 long bytes;
                 int files;
                 lock (sync)
                 {
-                    measurements.Add((entry.Name, entry.Path, measurement));
+                    measurements.Add((entry.Name, entry.Path, entry.IsDirectory, measurement));
                     completed++;
                     scannedBytes += measurement.Bytes;
                     scannedFiles += measurement.Files;
@@ -237,23 +259,18 @@ public sealed class NativeScanService : IScanService
                 }
 
                 progress?.Report(new ScanProgress(
-                    entries.Count == 0 ? 100 : done * 100d / entries.Count,
+                    done * 100d / entries.Count,
                     done < entries.Count ? "Scan.PhaseEnumerating" : "Scan.PhaseAggregating",
                     entry.Path,
                     bytes,
                     files));
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }).ToList();
+            },
+            cancellationToken);
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        await Task.WhenAll(entriesTask, recycleTask, windowsOldTask).ConfigureAwait(false);
 
-        var items = measurements
+        var ordered = measurements
             .OrderByDescending(item => item.Measurement.Bytes)
-            .Select(item => new ScanItem(item.Name, item.Path, item.Measurement.Bytes))
             .ToList();
 
         // Each top-level folder of a non-system drive becomes its own category
@@ -261,26 +278,24 @@ public sealed class NativeScanService : IScanService
         // added to a plan as a MOVE action. Files above the 50 MB threshold are
         // grouped under a read-only "drive" category (Safety=Keep).
         var categories = new List<ScanCategory>();
-        foreach (var folder in items.Where(item => Directory.Exists(item.Path)))
+        foreach (var folder in ordered.Where(item => item.IsDirectory))
         {
-            var fileCount = measurements
-                .Where(measurement => measurement.Path.Equals(folder.Path, StringComparison.OrdinalIgnoreCase))
-                .Sum(measurement => measurement.Measurement.Files);
-
+            var item = new ScanItem(folder.Name, folder.Path, folder.Measurement.Bytes);
             categories.Add(new ScanCategory(
                 $"drive:{folder.Name}",
                 folder.Name,
                 "Cat.DriveFolder.Desc",
-                folder.SizeBytes,
-                fileCount,
+                item.SizeBytes,
+                folder.Measurement.Files,
                 SafetyLevel.Caution,
                 false,
                 folder.Path,
-                new[] { folder }));
+                new[] { item }));
         }
 
-        var looseFiles = items
-            .Where(item => !Directory.Exists(item.Path))
+        var looseFiles = ordered
+            .Where(item => !item.IsDirectory)
+            .Select(item => new ScanItem(item.Name, item.Path, item.Measurement.Bytes))
             .ToList();
         if (looseFiles.Count > 0)
         {
@@ -296,10 +311,15 @@ public sealed class NativeScanService : IScanService
                 looseFiles));
         }
 
-        await AddSpecialCategoryAsync(categories, root, "$Recycle.Bin", "recycle", "Recycle Bin",
-            "Cat.Recycle.Desc", false, cancellationToken).ConfigureAwait(false);
-        await AddSpecialCategoryAsync(categories, root, "Windows.old", "windowsold", "Windows.old",
-            "Cat.WindowsOld.Desc", true, cancellationToken).ConfigureAwait(false);
+        if (recycleTask.Result is { } recycle)
+        {
+            categories.Add(recycle);
+        }
+
+        if (windowsOldTask.Result is { } windowsOld)
+        {
+            categories.Add(windowsOld);
+        }
 
         progress?.Report(new ScanProgress(
             100,
@@ -319,8 +339,7 @@ public sealed class NativeScanService : IScanService
             categories);
     }
 
-    private static async Task AddSpecialCategoryAsync(
-        List<ScanCategory> categories,
+    private static async Task<ScanCategory?> MeasureSpecialCategoryAsync(
         string root,
         string folderName,
         string id,
@@ -332,13 +351,13 @@ public sealed class NativeScanService : IScanService
         var path = Path.Combine(root, folderName);
         if (!Directory.Exists(path))
         {
-            return;
+            return null;
         }
 
         var measurement = await Task.Run(() => FastScanner.Measure(path, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
-        categories.Add(new ScanCategory(
+        return new ScanCategory(
             id,
             name,
             descriptionKey,
@@ -347,7 +366,7 @@ public sealed class NativeScanService : IScanService
             SafetyLevel.Keep,
             requiresAdmin,
             path,
-            new[] { new ScanItem(folderName, path, measurement.Bytes) }));
+            new[] { new ScanItem(folderName, path, measurement.Bytes) });
     }
 
     private static string NormalizeDrive(string drive)

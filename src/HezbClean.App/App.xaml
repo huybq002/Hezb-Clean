@@ -14,6 +14,7 @@
 
             <conv:BytesToSizeConverter x:Key="BytesToSize" />
             <conv:SafetyToBrushConverter x:Key="SafetyToBrush" />
+            <conv:SeverityToBrushConverter x:Key="SeverityToBrush" />
             <conv:CategoryBadgeConverter x:Key="CategoryBadge" />
             <conv:EnumToBoolConverter x:Key="EnumToBool" />
             <conv:InverseBoolConverter x:Key="InverseBool" />
@@ -46,6 +47,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
                 <views:SettingsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SecurityViewModel}">
+                <views:SecurityView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

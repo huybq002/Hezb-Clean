@@ -190,6 +190,9 @@ public sealed class ResultsViewModel : ObservableObject
     private string _totalText = "—";
     private string _filesText = "—";
     private string _moveDestination = string.Empty;
+    private int _selectedCount;
+    private long _selectedBytes;
+    private bool _bulkSelecting;
 
     public ResultsViewModel(string? relocateRoot = null)
     {
@@ -252,8 +255,9 @@ public sealed class ResultsViewModel : ObservableObject
         private set => SetProperty(ref _filesText, value);
     }
 
-    public int SelectedCount => SelectedUnits().Count;
-    public long SelectedBytes => SelectedUnits().Sum(unit => unit.Bytes);
+    // Recomputed once per UpdateSelection instead of on every property read.
+    public int SelectedCount => _selectedCount;
+    public long SelectedBytes => _selectedBytes;
     public string SelectedSummary => string.Format(
         LocalizationService.T("Results.SelectedSummary"),
         SelectedCount,
@@ -313,6 +317,9 @@ public sealed class ResultsViewModel : ObservableObject
         _allRows.Clear();
         Rows.Clear();
 
+        // Default selection below fires per-row notifications; the summary is
+        // recomputed once by UpdateSelection() at the end of Load.
+        _bulkSelecting = true;
         foreach (var category in result.Categories)
         {
             var row = new CategoryRowViewModel(category);
@@ -329,11 +336,13 @@ public sealed class ResultsViewModel : ObservableObject
                       category.Items.Count > 1) ||
                      category.Id.Equals("apps", StringComparison.OrdinalIgnoreCase))
             {
+                // One filter per category: roots are expanded once, not per item.
+                var isTargetAllowed = CleanupPlanner.CreateTargetFilter(category.Id, RuleCatalog.Default);
                 foreach (var item in category.Items)
                 {
                     var canSelect = category.Id.Equals("apps", StringComparison.OrdinalIgnoreCase) ||
                                     result.IsPreview ||
-                                    CleanupPlanner.IsTargetAllowed(category.Id, item.Path, RuleCatalog.Default);
+                                    isTargetAllowed(item.Path);
 
                     var itemRow = new ResultItemRowViewModel(item, category, canSelect);
                     itemRow.SelectionChanged += () => row.OnItemSelectionChanged();
@@ -359,6 +368,8 @@ public sealed class ResultsViewModel : ObservableObject
             }
         }
 
+        _bulkSelecting = false;
+
         LastScanText = string.Format(LocalizationService.T("Results.LastScanValue"), result.FinishedAt.ToString("HH:mm"));
         TotalText = Formatting.Size(result.TotalBytes);
         FilesText = Formatting.Count(result.TotalFiles);
@@ -373,43 +384,71 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void SelectOnly(string categoryId)
     {
-        foreach (var row in _allRows)
+        BulkSelect(() =>
         {
-            row.IsSelected = row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase);
-            if (row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase))
+            foreach (var row in _allRows)
             {
-                row.IsExpanded = true;
+                row.IsSelected = row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase);
+                if (row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase))
+                {
+                    row.IsExpanded = true;
+                }
             }
-        }
+        });
 
         Filter = ResultsFilter.All;
         SearchText = string.Empty;
         ApplyFilter();
-        UpdateSelection();
     }
 
     public IReadOnlyList<ScanCategory> GetSelectedCategories()
         => _allRows.Where(row => row.IsSelected).Select(row => row.Category).ToList();
 
-    private List<(long Bytes, string Name)> SelectedUnits()
+    private (int Count, long Bytes) ComputeSelection()
     {
-        var units = new List<(long Bytes, string Name)>();
+        var count = 0;
+        long bytes = 0;
 
         foreach (var row in _allRows)
         {
             if (row.HasItems)
             {
-                units.AddRange(row.Items
-                    .Where(item => item.IsSelected)
-                    .Select(item => (item.SizeBytes, item.Name)));
+                foreach (var item in row.Items)
+                {
+                    if (item.IsSelected)
+                    {
+                        count++;
+                        bytes += item.SizeBytes;
+                    }
+                }
             }
             else if (row.IsSelected)
             {
-                units.Add((row.Category.SizeBytes, row.Name));
+                count++;
+                bytes += row.Category.SizeBytes;
             }
         }
 
-        return units;
+        return (count, bytes);
+    }
+
+    /// <summary>
+    /// Runs a bulk selection change with per-row notifications suppressed, then
+    /// recomputes the selection summary once.
+    /// </summary>
+    private void BulkSelect(Action change)
+    {
+        _bulkSelecting = true;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _bulkSelecting = false;
+        }
+
+        UpdateSelection();
     }
 
     private void CreatePlan()
@@ -508,51 +547,76 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        Rows.Clear();
         var search = SearchText.Trim();
-        foreach (var row in _allRows)
+        var desired = _allRows.Where(row => MatchesFilter(row, search)).ToList();
+
+        // Update Rows in place instead of Clear() + re-Add(): rows that stay
+        // visible keep their generated item containers, so typing in the search
+        // box no longer rebuilds every row template.
+        var keep = new HashSet<CategoryRowViewModel>(desired);
+        for (var index = Rows.Count - 1; index >= 0; index--)
         {
-            if (Filter != ResultsFilter.All && row.Safety.ToString() != Filter.ToString())
+            if (!keep.Contains(Rows[index]))
             {
-                continue;
+                Rows.RemoveAt(index);
             }
+        }
 
-            if (search.Length > 0 &&
-                !row.Name.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-                !row.Description.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-                !row.Path.Contains(search, StringComparison.OrdinalIgnoreCase))
+        // Rows is now an ordered subsequence of desired (both follow _allRows).
+        for (var index = 0; index < desired.Count; index++)
+        {
+            if (index >= Rows.Count || !ReferenceEquals(Rows[index], desired[index]))
             {
-                continue;
+                Rows.Insert(index, desired[index]);
             }
-
-            Rows.Add(row);
         }
 
         OnPropertyChanged(nameof(EmptyStateText));
     }
 
-    private void SelectSafe()
+    private bool MatchesFilter(CategoryRowViewModel row, string search)
     {
-        foreach (var row in _allRows)
+        if (Filter != ResultsFilter.All && row.Safety.ToString() != Filter.ToString())
         {
-            row.IsSelected = row.CanSelect && row.Safety == SafetyLevel.Safe;
+            return false;
         }
 
-        UpdateSelection();
+        return search.Length == 0 ||
+               row.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+               row.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+               row.Path.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void SelectSafe()
+    {
+        BulkSelect(() =>
+        {
+            foreach (var row in _allRows)
+            {
+                row.IsSelected = row.CanSelect && row.Safety == SafetyLevel.Safe;
+            }
+        });
     }
 
     private void ClearSelection()
     {
-        foreach (var row in _allRows)
+        BulkSelect(() =>
         {
-            row.IsSelected = false;
-        }
-
-        UpdateSelection();
+            foreach (var row in _allRows)
+            {
+                row.IsSelected = false;
+            }
+        });
     }
 
     private void UpdateSelection()
     {
+        if (_bulkSelecting)
+        {
+            return;
+        }
+
+        (_selectedCount, _selectedBytes) = ComputeSelection();
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(SelectedBytes));
         OnPropertyChanged(nameof(SelectedSummary));

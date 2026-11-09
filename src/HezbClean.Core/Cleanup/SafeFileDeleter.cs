@@ -69,7 +69,12 @@ public static class SafeFileDeleter
 
                 try
                 {
-                    File.SetAttributes(entry.FullPath, FileAttributes.Normal);
+                    // Only read-only blocks File.Delete; skip the extra syscall otherwise.
+                    if (entry.IsReadOnly)
+                    {
+                        File.SetAttributes(entry.FullPath, FileAttributes.Normal);
+                    }
+
                     File.Delete(entry.FullPath);
                     bytesFreed += entry.Size;
                     filesDeleted++;

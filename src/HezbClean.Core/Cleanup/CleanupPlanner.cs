@@ -102,27 +102,57 @@ public static class CleanupPlanner
         => categoryId.StartsWith("drive:", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsTargetAllowed(string categoryId, string target, RuleCatalog rules)
+        => CreateTargetFilter(categoryId, rules)(target);
+
+    /// <summary>
+    /// Builds a reusable "is this target allowed" check for one category. The
+    /// rule's roots are expanded (disk I/O, wildcard enumeration) and normalized
+    /// once, on first use, instead of once per checked target.
+    /// </summary>
+    public static Func<string, bool> CreateTargetFilter(string categoryId, RuleCatalog rules)
     {
         if (IsDriveFolderCategory(categoryId))
         {
-            return !SafetyGuards.IsProtectedPath(target);
+            return target => !SafetyGuards.IsProtectedPath(target);
         }
 
         var rule = rules.GetRule(categoryId);
-        if (rule is null || string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
+        if (rule is null)
         {
-            return false;
+            return _ => false;
         }
 
-        foreach (var root in rules.ExpandRoots(rule))
+        List<string>? normalizedRoots = null;
+        return target =>
         {
-            if (PathEquals(target, root) || SafetyGuards.IsUnder(target, root))
+            if (string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
             {
-                return true;
+                return false;
             }
-        }
 
-        return false;
+            var full = NormalizePath(target);
+            if (full is null)
+            {
+                return false;
+            }
+
+            normalizedRoots ??= rules.ExpandRoots(rule)
+                .Select(NormalizePath)
+                .Where(root => root is not null)
+                .Select(root => root!)
+                .ToList();
+
+            foreach (var root in normalizedRoots)
+            {
+                if (full.Equals(root, StringComparison.OrdinalIgnoreCase) ||
+                    full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        };
     }
 
     public static CleanupAction? CreateTargetAction(
@@ -239,17 +269,15 @@ public static class CleanupPlanner
         return null;
     }
 
-    private static bool PathEquals(string left, string right)
+    private static string? NormalizePath(string path)
     {
         try
         {
-            var leftFull = Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var rightFull = Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return string.Equals(leftFull, rightFull, StringComparison.OrdinalIgnoreCase);
+            return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 }

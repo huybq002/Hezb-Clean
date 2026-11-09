@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using HezbClean.Core.Scanning;
 
@@ -8,7 +7,10 @@ public sealed record MoveSummary(bool Success, long BytesMoved, string? Error);
 
 public static class SafeRelocator
 {
-    public static MoveSummary MoveAndJunction(string source, string destinationRoot, CancellationToken cancellationToken)
+    public static async Task<MoveSummary> MoveAndJunctionAsync(
+        string source,
+        string destinationRoot,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -47,16 +49,18 @@ public static class SafeRelocator
             var destinationDrive = Path.GetPathRoot(destinationDirectory);
             var sameVolume = string.Equals(sourceDrive, destinationDrive, StringComparison.OrdinalIgnoreCase);
 
+            // Past this point the data is being moved. Cancelling midway would
+            // leave the folder split between both locations or moved without a
+            // junction, so the move and the junction always run to completion.
             if (sameVolume)
             {
                 Directory.Move(source, destinationDirectory);
             }
             else
             {
-                var robocopy = RunProcess(
+                var robocopy = await RunProcessAsync(
                     "robocopy",
-                    $"\"{source}\" \"{destinationDirectory}\" /E /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS",
-                    cancellationToken);
+                    $"\"{source}\" \"{destinationDirectory}\" /E /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS").ConfigureAwait(false);
 
                 if (!robocopy.Success || Directory.Exists(source))
                 {
@@ -64,10 +68,9 @@ public static class SafeRelocator
                 }
             }
 
-            var junction = RunProcess(
+            var junction = await RunProcessAsync(
                 "cmd.exe",
-                $"/c mklink /J \"{source}\" \"{destinationDirectory}\"",
-                cancellationToken);
+                $"/c mklink /J \"{source}\" \"{destinationDirectory}\"").ConfigureAwait(false);
 
             if (!junction.Success)
             {
@@ -82,36 +85,18 @@ public static class SafeRelocator
         }
     }
 
-    private static (bool Success, string? Error) RunProcess(string fileName, string arguments, CancellationToken cancellationToken)
+    private static async Task<(bool Success, string? Error)> RunProcessAsync(string fileName, string arguments)
     {
         try
         {
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
+            var (exitCode, stdout, stderr) = await ProcessTools
+                .RunCapturedAsync(fileName, arguments, CancellationToken.None)
+                .ConfigureAwait(false);
 
-            process.Start();
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            while (!process.WaitForExit(500))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var error = stderrTask.Result + stdoutTask.Result;
+            var error = stderr + stdout;
             var succeeded = fileName.Equals("robocopy", StringComparison.OrdinalIgnoreCase)
-                ? process.ExitCode < 8
-                : process.ExitCode == 0;
+                ? exitCode < 8
+                : exitCode == 0;
 
             return (succeeded, string.IsNullOrWhiteSpace(error) ? null : error.Trim());
         }
@@ -121,9 +106,19 @@ public static class SafeRelocator
         }
     }
 
+    /// <summary>
+    /// Stable 20-bit FNV-1a hash of the case-folded source path, so the same
+    /// source always maps to the same destination folder name across runs
+    /// (string.GetHashCode is randomized per process).
+    /// </summary>
     private static string ShortHash(string value)
     {
-        var hash = value.GetHashCode(StringComparison.OrdinalIgnoreCase);
+        var hash = 2166136261u;
+        foreach (var character in value.ToUpperInvariant())
+        {
+            hash = (hash ^ character) * 16777619u;
+        }
+
         return (hash & 0xFFFFF).ToString("x5");
     }
 }

@@ -20,7 +20,17 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         _settings = settings;
     }
 
-    public async Task<ExecutionReport> ExecuteAsync(
+    public Task<ExecutionReport> ExecuteAsync(
+        CleanupPlan plan,
+        IProgress<ExecutionProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        // Deleting, moving and waiting on uninstallers is blocking I/O; run the
+        // whole plan on the thread pool so the caller's (UI) thread stays free.
+        return Task.Run(() => ExecuteCoreAsync(plan, progress, cancellationToken), cancellationToken);
+    }
+
+    private async Task<ExecutionReport> ExecuteCoreAsync(
         CleanupPlan plan,
         IProgress<ExecutionProgress>? progress,
         CancellationToken cancellationToken)
@@ -39,283 +49,281 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         {
             cancellationToken.ThrowIfCancellationRequested();
             var action = plan.Actions[index];
-            var rule = _rules.GetRule(action.CategoryId);
 
             steps[index] = steps[index] with { Status = StepStatus.Running };
             progress?.Report(new ExecutionProgress(index * 100d / plan.Actions.Count, action.Id, StepStatus.Running));
 
-            string? messageKey;
-            string? messageText = null;
-            StepStatus status;
+            var outcome = await RunActionAsync(action, cancellationToken).ConfigureAwait(false);
 
-            if (action.IsPreview)
+            freed += outcome.Freed;
+            failed += outcome.ExtraFailures;
+            switch (outcome.Status)
             {
-                status = StepStatus.Skipped;
-                messageKey = "Exec.SkipPreviewMessage";
-            }
-            else if (action.Kind.Equals("uninstall-store", StringComparison.OrdinalIgnoreCase))
-            {
-                // App actions carry their own target and command and must run even though the
-                // "apps" category has no catalog rule, so they are dispatched before the
-                // rule-null check below.
-                var packageName = action.Targets?.FirstOrDefault() ?? action.Command ?? string.Empty;
-                var result = await RunStoreUninstallAsync(packageName, cancellationToken).ConfigureAwait(false);
-
-                if (result.Success)
-                {
-                    freed += action.EstimatedBytes;
-                    status = StepStatus.Done;
-                    messageKey = "Exec.DoneMessage";
-                }
-                else
-                {
-                    status = StepStatus.Failed;
-                    messageKey = "Exec.AdminFailedMessage";
-                    messageText = Truncate(result.Output, 220);
-                }
-            }
-            else if (action.Kind.Equals("uninstall-win32", StringComparison.OrdinalIgnoreCase))
-            {
-                var installLocation = action.Targets is { Count: > 1 } ? action.Targets[1] : null;
-
-                if (!string.IsNullOrWhiteSpace(installLocation))
-                {
-                    CloseProcessesUnder(installLocation);
-                }
-
-                var result = RunWin32Uninstall(action.Command ?? string.Empty, cancellationToken);
-
-                if (!string.IsNullOrWhiteSpace(installLocation))
-                {
-                    await WaitForFolderRemovalAsync(installLocation, cancellationToken).ConfigureAwait(false);
-
-                    if (Directory.Exists(installLocation))
-                    {
-                        result = new CommandResult(result.ExitCode, "app still present: " + installLocation);
-                    }
-                    else if (!result.Success)
-                    {
-                        result = new CommandResult(0, string.Empty);
-                    }
-                }
-
-                if (result.Success)
-                {
-                    freed += action.EstimatedBytes;
-                    status = StepStatus.Done;
-                    messageKey = "Exec.DoneMessage";
-                }
-                else
-                {
-                    status = StepStatus.Failed;
-                    messageKey = "Exec.AdminFailedMessage";
-                    messageText = Truncate(result.Output, 220);
-                }
-            }
-            else if (action.Kind.Equals("move", StringComparison.OrdinalIgnoreCase))
-            {
-                var target = action.Targets?.FirstOrDefault();
-                var destination = action.Command;
-
-                if (string.IsNullOrWhiteSpace(target) || string.IsNullOrWhiteSpace(destination))
-                {
-                    status = StepStatus.Failed;
-                    messageKey = "Exec.MoveFailedMessage";
-                    messageText = "missing target or destination";
-                }
-                else if (SafetyGuards.IsProtectedPath(target))
-                {
-                    status = StepStatus.Skipped;
-                    messageKey = "Exec.SkipProtectedMessage";
-                }
-                else
-                {
-                    var moveSummary = SafeRelocator.MoveAndJunction(target, destination, cancellationToken);
-                    if (moveSummary.Success)
-                    {
-                        freed += moveSummary.BytesMoved;
-                        status = StepStatus.Done;
-                        messageKey = "Exec.DoneMessage";
-                    }
-                    else
-                    {
-                        status = StepStatus.Failed;
-                        messageKey = "Exec.MoveFailedMessage";
-                        messageText = Truncate(moveSummary.Error ?? string.Empty, 220);
-                    }
-                }
-            }
-            else if (rule is null)
-            {
-                status = StepStatus.Failed;
-                messageKey = "Exec.SkipMissingMessage";
-            }
-            else if (IsSystemFileTarget(rule, action))
-            {
-                // System memory-mapped files (hiberfil.sys, pagefile.sys, swapfile.sys)
-                // are recreated by Windows whenever paging/hibernation is enabled, so
-                // deleting them only frees space while the feature stays on. Turn the
-                // feature off first, then remove the file, and report the result.
-                var target = action.Targets?.FirstOrDefault() ?? _rules.ExpandRoots(rule).FirstOrDefault();
-
-                if (string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
-                {
-                    status = StepStatus.Skipped;
-                    messageKey = "Exec.SkipProtectedMessage";
-                }
-                else
-                {
-                    var summary = await RunSystemFileCleanupAsync(target, _adminRunner, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    if (summary.Success)
-                    {
-                        freed += summary.BytesFreed;
-                        status = StepStatus.Done;
-                        messageKey = "Exec.DoneMessage";
-                    }
-                    else if (summary.WasCancelled)
-                    {
-                        status = StepStatus.Skipped;
-                        messageKey = "Exec.Cancelled";
-                        messageText = Truncate(summary.Error ?? string.Empty, 220);
-                    }
-                    else
-                    {
-                        status = StepStatus.Failed;
-                        messageKey = "Exec.AdminFailedMessage";
-                        messageText = Truncate(summary.Error ?? string.Empty, 220);
-                    }
-                }
-            }
-            else if (rule.RequiresAdmin)
-            {
-                if (rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) && _adminRunner is not null)
-                {
-                    var freeBefore = FreeBytesOnSystemDrive();
-                    var adminResult = await _adminRunner
-                        .RunAsync(BuildWindowsAdminJob(), cancellationToken)
-                        .ConfigureAwait(false);
-                    var freeAfter = FreeBytesOnSystemDrive();
-
-                    if (freeBefore >= 0 && freeAfter >= 0 && freeAfter > freeBefore)
-                    {
-                        freed += freeAfter - freeBefore;
-                    }
-
-                    if (adminResult.Success)
-                    {
-                        status = StepStatus.Done;
-                        messageKey = "Exec.AdminDoneMessage";
-                    }
-                    else
-                    {
-                        status = StepStatus.Failed;
-                        messageKey = "Exec.AdminFailedMessage";
-                        var failingOperation = adminResult.Operations.FirstOrDefault(result => !result.Success);
-                        messageText = Truncate(
-                            failingOperation is null ? adminResult.Log : failingOperation.Message,
-                            220);
-                    }
-                }
-                else
-                {
-                    status = StepStatus.Skipped;
-                    messageKey = "Exec.SkipAdminMessage";
-                }
-            }
-            else if (AnyProcessRunning(rule.ProcessGuards))
-            {
-                status = StepStatus.Skipped;
-                messageKey = "Exec.SkipProcessMessage";
-            }
-            else
-            {
-                var roots = action.Targets is { Count: > 0 }
-                    ? action.Targets.Where(target => IsTargetAllowed(rule, target)).ToList()
-                    : _rules.ExpandRoots(rule);
-
-                if (roots.Count == 0)
-                {
-                    status = StepStatus.Skipped;
-                    messageKey = "Exec.SkipMissingMessage";
-                }
-                else
-                {
-                    var protectedRoot = false;
-                    var actionFreed = 0L;
-                    var relaunch = rule.CategoryId.Equals("browser", StringComparison.OrdinalIgnoreCase)
-                        ? CloseBrowsers()
-                        : new List<string>();
-
-                    try
-                    {
-                        foreach (var root in roots)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-
-                            if (SafetyGuards.IsProtectedPath(root))
-                            {
-                                protectedRoot = true;
-                                continue;
-                            }
-
-                            try
-                            {
-                                var summary = SafeFileDeleter.DeleteContents(root, rule.ExcludeNames, cancellationToken);
-                                actionFreed += summary.BytesFreed;
-                            }
-                            catch (OperationCanceledException)
-                            {
-                                throw;
-                            }
-                            catch
-                            {
-                                failed++;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        RelaunchBrowsers(relaunch);
-                    }
-
-                    freed += actionFreed;
-
-                    if (protectedRoot && actionFreed == 0)
-                    {
-                        status = StepStatus.Skipped;
-                        messageKey = "Exec.SkipProtectedMessage";
-                    }
-                    else
-                    {
-                        status = StepStatus.Done;
-                        messageKey = "Exec.DoneMessage";
-                    }
-                }
+                case StepStatus.Done:
+                    done++;
+                    break;
+                case StepStatus.Skipped:
+                    skipped++;
+                    break;
+                case StepStatus.Failed:
+                    failed++;
+                    break;
             }
 
-            if (status == StepStatus.Done)
+            steps[index] = steps[index] with
             {
-                done++;
-            }
-            else if (status == StepStatus.Skipped)
-            {
-                skipped++;
-            }
-            else if (status == StepStatus.Failed)
-            {
-                failed++;
-            }
-
-            steps[index] = steps[index] with { Status = status, MessageKey = messageKey, MessageText = messageText };
-            progress?.Report(new ExecutionProgress((index + 1) * 100d / plan.Actions.Count, action.Id, status));
-
-            await Task.Yield();
+                Status = outcome.Status,
+                MessageKey = outcome.MessageKey,
+                MessageText = outcome.MessageText
+            };
+            progress?.Report(new ExecutionProgress((index + 1) * 100d / plan.Actions.Count, action.Id, outcome.Status));
         }
 
         stopwatch.Stop();
         return new ExecutionReport(freed, done, skipped, failed, stopwatch.Elapsed, steps);
+    }
+
+    /// <summary>Result of one plan step.</summary>
+    /// <param name="ExtraFailures">Failures inside a step that still completed (per-root delete errors).</param>
+    private readonly record struct StepOutcome(
+        StepStatus Status,
+        string MessageKey,
+        string? MessageText = null,
+        long Freed = 0,
+        int ExtraFailures = 0);
+
+    private static StepOutcome Skip(string messageKey, string? messageText = null)
+        => new(StepStatus.Skipped, messageKey, messageText);
+
+    private static StepOutcome Fail(string messageKey, string? messageText = null)
+        => new(StepStatus.Failed, messageKey, messageText is null ? null : Truncate(messageText, 220));
+
+    private static StepOutcome Done(long freed, string messageKey = "Exec.DoneMessage")
+        => new(StepStatus.Done, messageKey, null, freed);
+
+    private Task<StepOutcome> RunActionAsync(CleanupAction action, CancellationToken cancellationToken)
+    {
+        if (action.IsPreview)
+        {
+            return Task.FromResult(Skip("Exec.SkipPreviewMessage"));
+        }
+
+        // App and move actions carry their own target and command and must run even
+        // though their category has no catalog rule, so they are dispatched before
+        // the rule lookup.
+        if (action.Kind.Equals("uninstall-store", StringComparison.OrdinalIgnoreCase))
+        {
+            return UninstallStoreAsync(action, cancellationToken);
+        }
+
+        if (action.Kind.Equals("uninstall-win32", StringComparison.OrdinalIgnoreCase))
+        {
+            return UninstallWin32Async(action, cancellationToken);
+        }
+
+        if (action.Kind.Equals("move", StringComparison.OrdinalIgnoreCase))
+        {
+            return MoveAsync(action, cancellationToken);
+        }
+
+        var rule = _rules.GetRule(action.CategoryId);
+        if (rule is null)
+        {
+            return Task.FromResult(Fail("Exec.SkipMissingMessage"));
+        }
+
+        if (IsSystemFileTarget(rule, action))
+        {
+            return CleanSystemFileAsync(rule, action, cancellationToken);
+        }
+
+        if (rule.RequiresAdmin)
+        {
+            return RunAdminCleanupAsync(rule, cancellationToken);
+        }
+
+        if (AnyProcessRunning(rule.ProcessGuards))
+        {
+            return Task.FromResult(Skip("Exec.SkipProcessMessage"));
+        }
+
+        return Task.FromResult(DeleteContents(rule, action, cancellationToken));
+    }
+
+    private static async Task<StepOutcome> UninstallStoreAsync(CleanupAction action, CancellationToken cancellationToken)
+    {
+        var packageName = action.Targets?.FirstOrDefault() ?? action.Command ?? string.Empty;
+        var result = await RunStoreUninstallAsync(packageName, cancellationToken).ConfigureAwait(false);
+
+        return result.Success
+            ? Done(action.EstimatedBytes)
+            : Fail("Exec.AdminFailedMessage", result.Output);
+    }
+
+    private static async Task<StepOutcome> UninstallWin32Async(CleanupAction action, CancellationToken cancellationToken)
+    {
+        var installLocation = action.Targets is { Count: > 1 } ? action.Targets[1] : null;
+
+        if (!string.IsNullOrWhiteSpace(installLocation))
+        {
+            CloseProcessesUnder(installLocation);
+        }
+
+        var result = await RunWin32UninstallAsync(action.Command ?? string.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(installLocation))
+        {
+            await WaitForFolderRemovalAsync(installLocation, cancellationToken).ConfigureAwait(false);
+
+            if (Directory.Exists(installLocation))
+            {
+                result = new CommandResult(result.ExitCode, "app still present: " + installLocation);
+            }
+            else if (!result.Success)
+            {
+                result = new CommandResult(0, string.Empty);
+            }
+        }
+
+        return result.Success
+            ? Done(action.EstimatedBytes)
+            : Fail("Exec.AdminFailedMessage", result.Output);
+    }
+
+    private static async Task<StepOutcome> MoveAsync(CleanupAction action, CancellationToken cancellationToken)
+    {
+        var target = action.Targets?.FirstOrDefault();
+        var destination = action.Command;
+
+        if (string.IsNullOrWhiteSpace(target) || string.IsNullOrWhiteSpace(destination))
+        {
+            return Fail("Exec.MoveFailedMessage", "missing target or destination");
+        }
+
+        if (SafetyGuards.IsProtectedPath(target))
+        {
+            return Skip("Exec.SkipProtectedMessage");
+        }
+
+        var moveSummary = await SafeRelocator.MoveAndJunctionAsync(target, destination, cancellationToken)
+            .ConfigureAwait(false);
+
+        return moveSummary.Success
+            ? Done(moveSummary.BytesMoved)
+            : Fail("Exec.MoveFailedMessage", moveSummary.Error ?? string.Empty);
+    }
+
+    private async Task<StepOutcome> CleanSystemFileAsync(ScanRule rule, CleanupAction action, CancellationToken cancellationToken)
+    {
+        // System memory-mapped files (hiberfil.sys, pagefile.sys, swapfile.sys)
+        // are recreated by Windows whenever paging/hibernation is enabled, so
+        // deleting them only frees space while the feature stays on. Turn the
+        // feature off first, then remove the file, and report the result.
+        var target = action.Targets?.FirstOrDefault() ?? _rules.ExpandRoots(rule).FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(target) || SafetyGuards.IsProtectedPath(target))
+        {
+            return Skip("Exec.SkipProtectedMessage");
+        }
+
+        var summary = await RunSystemFileCleanupAsync(target, _adminRunner, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (summary.Success)
+        {
+            return Done(summary.BytesFreed);
+        }
+
+        return summary.WasCancelled
+            ? Skip("Exec.Cancelled", Truncate(summary.Error ?? string.Empty, 220))
+            : Fail("Exec.AdminFailedMessage", summary.Error ?? string.Empty);
+    }
+
+    private async Task<StepOutcome> RunAdminCleanupAsync(ScanRule rule, CancellationToken cancellationToken)
+    {
+        if (!rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) || _adminRunner is null)
+        {
+            return Skip("Exec.SkipAdminMessage");
+        }
+
+        var freeBefore = FreeBytesOnSystemDrive();
+        var adminResult = await _adminRunner
+            .RunAsync(BuildWindowsAdminJob(), cancellationToken)
+            .ConfigureAwait(false);
+        var freeAfter = FreeBytesOnSystemDrive();
+
+        // Space reclaimed is counted even when one of the operations failed.
+        var freed = freeBefore >= 0 && freeAfter >= 0 && freeAfter > freeBefore
+            ? freeAfter - freeBefore
+            : 0;
+
+        if (adminResult.Success)
+        {
+            return Done(freed, "Exec.AdminDoneMessage");
+        }
+
+        var failingOperation = adminResult.Operations.FirstOrDefault(result => !result.Success);
+        return Fail("Exec.AdminFailedMessage", failingOperation is null ? adminResult.Log : failingOperation.Message)
+            with { Freed = freed };
+    }
+
+    private StepOutcome DeleteContents(ScanRule rule, CleanupAction action, CancellationToken cancellationToken)
+    {
+        var isTargetAllowed = CleanupPlanner.CreateTargetFilter(rule.CategoryId, _rules);
+        var roots = action.Targets is { Count: > 0 }
+            ? action.Targets.Where(isTargetAllowed).ToList()
+            : _rules.ExpandRoots(rule);
+
+        if (roots.Count == 0)
+        {
+            return Skip("Exec.SkipMissingMessage");
+        }
+
+        var protectedRoot = false;
+        var actionFreed = 0L;
+        var rootFailures = 0;
+        var relaunch = rule.CategoryId.Equals("browser", StringComparison.OrdinalIgnoreCase)
+            ? CloseBrowsers()
+            : new List<string>();
+
+        try
+        {
+            foreach (var root in roots)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (SafetyGuards.IsProtectedPath(root))
+                {
+                    protectedRoot = true;
+                    continue;
+                }
+
+                try
+                {
+                    var summary = SafeFileDeleter.DeleteContents(root, rule.ExcludeNames, cancellationToken);
+                    actionFreed += summary.BytesFreed;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    rootFailures++;
+                }
+            }
+        }
+        finally
+        {
+            RelaunchBrowsers(relaunch);
+        }
+
+        var outcome = protectedRoot && actionFreed == 0
+            ? Skip("Exec.SkipProtectedMessage")
+            : Done(actionFreed);
+
+        return outcome with { Freed = actionFreed, ExtraFailures = rootFailures };
     }
 
     private static bool AnyProcessRunning(IReadOnlyList<string> names)
@@ -324,7 +332,9 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         {
             try
             {
-                if (Process.GetProcessesByName(name).Length > 0)
+                var processes = Process.GetProcessesByName(name);
+                ProcessTools.DisposeAll(processes);
+                if (processes.Length > 0)
                 {
                     return true;
                 }
@@ -350,38 +360,6 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 new(AdminOperation.DismAnalyze, TimeoutMinutes: _settings?.AdminDismAnalyzeTimeoutMinutes),
                 new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: _settings?.AdminDismCleanupTimeoutMinutes)
             });
-    }
-
-    private bool IsTargetAllowed(ScanRule rule, string target)
-    {
-        if (SafetyGuards.IsProtectedPath(target))
-        {
-            return false;
-        }
-
-        foreach (var root in _rules.ExpandRoots(rule))
-        {
-            if (PathEquals(target, root) || SafetyGuards.IsUnder(target, root))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool PathEquals(string left, string right)
-    {
-        try
-        {
-            var leftFull = Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var rightFull = Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return string.Equals(leftFull, rightFull, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     private static long FreeBytesOnSystemDrive()
@@ -411,37 +389,51 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
     {
         var names = new[] { "chrome", "msedge", "coccoc", "browser" };
         var relaunch = new List<string>();
+        var processes = names.SelectMany(Process.GetProcessesByName).ToList();
 
-        foreach (var process in names.SelectMany(Process.GetProcessesByName))
+        try
         {
-            try
+            foreach (var process in processes)
             {
-                var executable = process.MainModule?.FileName;
+                var executable = ProcessTools.TryGetImagePath(process);
                 if (!string.IsNullOrWhiteSpace(executable))
                 {
                     relaunch.Add(executable);
                 }
-            }
-            catch
-            {
-                // module access may fail, closing still proceeds
+
+                try
+                {
+                    process.CloseMainWindow();
+                }
+                catch
+                {
+                    // already gone
+                }
             }
 
-            try
-            {
-                process.CloseMainWindow();
-            }
-            catch
-            {
-                // already gone
-            }
+            CloseOrKill(processes);
+        }
+        finally
+        {
+            ProcessTools.DisposeAll(processes);
         }
 
-        foreach (var process in names.SelectMany(Process.GetProcessesByName))
+        return relaunch.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Waits up to 3 s in total (not per process) for processes that were asked
+    /// to close, then kills the ones still running.
+    /// </summary>
+    private static void CloseOrKill(IReadOnlyList<Process> processes)
+    {
+        var deadline = Stopwatch.StartNew();
+        foreach (var process in processes)
         {
             try
             {
-                if (!process.WaitForExit(3000))
+                var remaining = (int)Math.Max(0, 3000 - deadline.ElapsedMilliseconds);
+                if (!process.WaitForExit(remaining))
                 {
                     process.Kill();
                 }
@@ -451,8 +443,6 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 // already gone
             }
         }
-
-        return relaunch.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static void RelaunchBrowsers(IEnumerable<string> executables)
@@ -483,7 +473,7 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             .ConfigureAwait(false);
     }
 
-    private static CommandResult RunWin32Uninstall(string command, CancellationToken cancellationToken)
+    private static async Task<CommandResult> RunWin32UninstallAsync(string command, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(command) || command.Contains('\n') || command.Contains('\r'))
         {
@@ -516,12 +506,12 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 return new CommandResult(-1, "failed to start uninstaller");
             }
 
-            while (!process.WaitForExit(1000))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             return new CommandResult(process.ExitCode, string.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception exception)
         {
@@ -536,27 +526,35 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             return;
         }
 
-        foreach (var process in Process.GetProcesses())
+        var all = Process.GetProcesses();
+        var matches = new List<Process>();
+
+        try
         {
-            try
+            foreach (var process in all)
             {
-                var executable = process.MainModule?.FileName;
-                if (executable is null ||
-                    !executable.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                var executable = ProcessTools.TryGetImagePath(process);
+                if (executable is null || !SafetyGuards.IsUnder(executable, root))
                 {
                     continue;
                 }
 
-                process.CloseMainWindow();
-                if (!process.WaitForExit(3000))
+                matches.Add(process);
+                try
                 {
-                    process.Kill();
+                    process.CloseMainWindow();
+                }
+                catch
+                {
+                    // closing is best-effort
                 }
             }
-            catch
-            {
-                // closing is best-effort
-            }
+
+            CloseOrKill(matches);
+        }
+        finally
+        {
+            ProcessTools.DisposeAll(all);
         }
     }
 
@@ -675,31 +673,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
     {
         try
         {
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                }
-            };
-
-            process.Start();
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            while (!process.WaitForExit(1000))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var stdout = await stdoutTask.ConfigureAwait(false);
-            var stderr = await stderrTask.ConfigureAwait(false);
-            return new CommandResult(process.ExitCode, (stdout + stderr).Trim());
+            var (exitCode, stdout, stderr) = await ProcessTools
+                .RunCapturedAsync(fileName, arguments, cancellationToken)
+                .ConfigureAwait(false);
+            return new CommandResult(exitCode, (stdout + stderr).Trim());
         }
         catch (OperationCanceledException)
         {
