@@ -204,6 +204,53 @@ public sealed class SecurityTests : IDisposable
         Assert.True(File.Exists(keep));
     }
 
+    [Theory]
+    [InlineData(SecurityScanMode.Quick, null, "-Scan -ScanType 1")]
+    [InlineData(SecurityScanMode.Full, null, "-Scan -ScanType 2")]
+    [InlineData(SecurityScanMode.Custom, @"C:\Users\u\Downloads\", "-Scan -ScanType 3 -File \"C:\\Users\\u\\Downloads\"")]
+    [InlineData(SecurityScanMode.Custom, @"D:", @"-Scan -ScanType 3 -File D:\")]
+    [InlineData(SecurityScanMode.Custom, @"relative\dir", null)]
+    [InlineData(SecurityScanMode.Custom, "C:\\a\" -x", null)]
+    [InlineData(SecurityScanMode.Custom, null, null)]
+    public void BuildScanArguments_MapsModes(SecurityScanMode mode, string? path, string? expected)
+    {
+        Assert.Equal(expected, DefenderClient.BuildScanArguments(new SecurityScanRequest(mode, path)));
+    }
+
+    [Fact]
+    public void ForRequest_QuickIsShallowAndCustomSweepsOnlyThePath()
+    {
+        var baseline = new HeuristicScanOptions(
+            new[] { @"C:\t" }, new[] { @"C:\s" }, new[] { @"C:\a" }, new[] { @"C:\t" },
+            () => new[] { new AutorunEntry(new RegistryValueRef("HKCU", "k", "v"), "x") });
+
+        var quick = HeuristicScanOptions.ForRequest(new SecurityScanRequest(SecurityScanMode.Quick), baseline);
+        Assert.Equal(1, quick.MaxSweepDepth);
+        Assert.Equal(baseline.StartupRoots, quick.StartupRoots);
+
+        var full = HeuristicScanOptions.ForRequest(new SecurityScanRequest(SecurityScanMode.Full), baseline);
+        Assert.Same(baseline, full);
+
+        var custom = HeuristicScanOptions.ForRequest(new SecurityScanRequest(SecurityScanMode.Custom, @"D:\x"), baseline);
+        Assert.Equal(new[] { @"D:\x" }, custom.SweepRoots);
+        Assert.Empty(custom.StartupRoots);
+        Assert.Empty(custom.AppDataRoots);
+        Assert.Empty(custom.ReadAutoruns());
+    }
+
+    [Fact]
+    public void HeuristicScanner_CustomScanOfSingleFile()
+    {
+        var file = Path.Combine(_root, "cv.docx.exe");
+        File.WriteAllText(file, "x");
+        var options = HeuristicScanOptions.ForRequest(
+            new SecurityScanRequest(SecurityScanMode.Custom, file),
+            HeuristicScanOptions.Default());
+
+        var threat = Assert.Single(HeuristicScanner.Scan(options, null, CancellationToken.None));
+        Assert.Equal(file, threat.Path);
+    }
+
     [Fact]
     public void ParseFailures_ReadsFileAndRegistryTargets()
     {

@@ -10,7 +10,8 @@
         MinHeight="720"
         MinWidth="1120"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBgBrush}"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True">
@@ -20,8 +21,8 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
             <Grid Margin="0,22,0,18">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -29,15 +30,21 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" Margin="22,0,16,26">
-                    <Image Width="42" Height="42" Source="Assets/hezb-logo.png" Stretch="Uniform"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-                    <StackPanel Margin="12,2,0,0">
+                <Grid Margin="20,0,16,24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Width="40" Height="40" Source="Assets/hezb-logo.png" Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource App.Name}" FontSize="17" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="{DynamicResource App.Tagline}" Style="{StaticResource Muted}" />
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{DynamicResource App.Tagline}" Style="{StaticResource Tiny}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{DynamicResource App.Tagline}" />
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
                 <ListBox Grid.Row="1"
                          ItemsSource="{Binding NavItems}"
@@ -57,14 +64,14 @@
                 </ListBox>
 
                 <StackPanel Grid.Row="2" Margin="18,0,18,0">
-                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="10" Padding="12,9"
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" Padding="12,9"
                             Margin="0,0,0,12"
                             Visibility="{Binding IsDemo, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource App.DemoBadge}" FontWeight="SemiBold"
-                                       Foreground="{StaticResource AccentDarkBrush}" FontSize="11" />
+                                       Foreground="{DynamicResource AccentDarkBrush}" FontSize="11" />
                             <TextBlock Text="{DynamicResource App.DemoTitle}"
-                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10.5"
                                        TextWrapping="Wrap" Margin="0,3,0,0" />
                         </StackPanel>
                     </Border>
@@ -92,14 +99,15 @@
                                Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border Background="{StaticResource AmberSoftBrush}" CornerRadius="999" Padding="10,5"
+                    <Border Background="{DynamicResource AmberSoftBrush}" CornerRadius="999" Padding="10,5"
                             Margin="0,0,12,0"
                             Visibility="{Binding IsDemo, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{DynamicResource App.DemoBadge}" Foreground="{StaticResource AmberBrush}"
+                        <TextBlock Text="{DynamicResource App.DemoBadge}" Foreground="{DynamicResource AmberBrush}"
                                    FontWeight="SemiBold" FontSize="11" />
                     </Border>
                     <Button Content="{DynamicResource Dash.ScanNow}" Command="{Binding ScanNowCommand}"
-                            Style="{StaticResource PrimaryButton}" />
+                            Style="{StaticResource PrimaryButton}"
+                            Visibility="{Binding ShowDiskScanButton, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </Grid>
 

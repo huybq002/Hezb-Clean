@@ -67,8 +67,17 @@ public sealed class MainViewModel : ObservableObject
     public object CurrentViewModel
     {
         get => _currentViewModel;
-        private set => SetProperty(ref _currentViewModel, value);
+        private set
+        {
+            if (SetProperty(ref _currentViewModel, value))
+            {
+                OnPropertyChanged(nameof(ShowDiskScanButton));
+            }
+        }
     }
+
+    /// <summary>The header "Scan now" starts the junk/disk scan; it does not belong on the Security tab.</summary>
+    public bool ShowDiskScanButton => CurrentViewModel is not SecurityViewModel;
 
     public bool IsDemo
     {
@@ -395,6 +404,7 @@ public sealed class MainViewModel : ObservableObject
     private void OnSettingsSaved(AppSettings settings)
     {
         LocalizationService.SetLanguage(settings.Language);
+        ThemeService.Apply(ThemeService.Parse(settings.Theme));
         var current = _currentKey;
         IsDemo = false;
         BuildViewModels();

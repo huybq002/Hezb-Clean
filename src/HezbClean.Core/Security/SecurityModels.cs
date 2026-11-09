@@ -1,5 +1,20 @@
 namespace HezbClean.Core.Security;
 
+public enum SecurityScanMode
+{
+    /// <summary>Defender quick scan (memory, startup, common locations) + shallow heuristic checks. Minutes.</summary>
+    Quick,
+
+    /// <summary>Defender full scan of every drive + deep heuristic checks. Can take hours.</summary>
+    Full,
+
+    /// <summary>Defender scan of one folder or file + heuristic sweep of it.</summary>
+    Custom
+}
+
+/// <param name="CustomPath">Folder or file to scan; required for <see cref="SecurityScanMode.Custom"/>.</param>
+public sealed record SecurityScanRequest(SecurityScanMode Mode, string? CustomPath = null);
+
 public enum ThreatSource
 {
     Defender,
@@ -87,7 +102,7 @@ public sealed record SecurityScanResult(
 /// <param name="Detail">Raw error text, if any.</param>
 public sealed record DefenderStatus(bool Available, bool Scanned, string? MessageKey, string? Detail);
 
-/// <param name="Percent">0-100, or null while the current phase has no measurable progress.</param>
-public sealed record SecurityProgress(double? Percent, string PhaseKey, string CurrentPath);
+/// <summary>Phase label and current location; no phase has measurable percent progress.</summary>
+public sealed record SecurityProgress(string PhaseKey, string CurrentPath);
 
 public sealed record ThreatRemovalResult(ThreatItem Threat, bool Success, string? Error);

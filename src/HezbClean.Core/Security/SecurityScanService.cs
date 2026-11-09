@@ -3,8 +3,10 @@ using HezbClean.Core.Admin;
 namespace HezbClean.Core.Security;
 
 /// <summary>
-/// Full security scan: heuristic checks first (seconds), then a Microsoft
-/// Defender full scan (can take a long time), then the detections are read.
+/// Security scan: HezbClean heuristic checks and a Microsoft Defender scan of
+/// the requested mode run concurrently, then Defender's detections are read.
+/// The heuristic pass is I/O on user folders and Defender scans in its own
+/// service, so overlapping them hides the heuristic time almost entirely.
 /// </summary>
 public sealed class SecurityScanService
 {
@@ -17,39 +19,84 @@ public sealed class SecurityScanService
         _options = options ?? HeuristicScanOptions.Default;
     }
 
-    public Task<SecurityScanResult> ScanAsync(IProgress<SecurityProgress>? progress, CancellationToken cancellationToken)
-        => Task.Run(() => ScanCoreAsync(progress, cancellationToken), cancellationToken);
+    public Task<SecurityScanResult> ScanAsync(
+        SecurityScanRequest request,
+        IProgress<SecurityProgress>? progress,
+        CancellationToken cancellationToken)
+        => Task.Run(() => ScanCoreAsync(request, progress, cancellationToken), cancellationToken);
 
     private async Task<SecurityScanResult> ScanCoreAsync(
+        SecurityScanRequest request,
         IProgress<SecurityProgress>? progress,
         CancellationToken cancellationToken)
     {
         var started = DateTimeOffset.Now;
-        var threats = new List<ThreatItem>(HeuristicScanner.Scan(_options(), progress, cancellationToken));
+        var phase = new PhaseProgress(progress);
 
-        progress?.Report(new SecurityProgress(null, "Sec.PhaseDefenderCheck", string.Empty));
+        // Cancels the heuristic pass when the Defender side fails hard (and vice versa).
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var options = HeuristicScanOptions.ForRequest(request, _options());
+        var heuristicTask = Task.Run(
+            () => HeuristicScanner.Scan(options, phase.ForHeuristic(), linked.Token),
+            linked.Token);
+
+        DefenderStatus defender;
+        IReadOnlyList<ThreatItem> defenderThreats;
+        try
+        {
+            (defender, defenderThreats) = await RunDefenderAsync(request, phase, linked.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            linked.Cancel();
+            await ObserveAsync(heuristicTask).ConfigureAwait(false);
+            throw;
+        }
+
+        var heuristicThreats = await heuristicTask.ConfigureAwait(false);
+
+        var ordered = heuristicThreats
+            .Concat(defenderThreats)
+            .OrderByDescending(threat => threat.Severity)
+            .ThenBy(threat => threat.Source)
+            .ToList();
+
+        return new SecurityScanResult(started, DateTimeOffset.Now, defender, ordered);
+    }
+
+    private async Task<(DefenderStatus Status, IReadOnlyList<ThreatItem> Threats)> RunDefenderAsync(
+        SecurityScanRequest request,
+        PhaseProgress phase,
+        CancellationToken cancellationToken)
+    {
+        phase.Set("Sec.PhaseDefenderCheck");
         var unavailable = await DefenderClient.CheckAvailabilityAsync(cancellationToken).ConfigureAwait(false);
         if (unavailable is { } reason)
         {
-            return new SecurityScanResult(started, DateTimeOffset.Now,
-                new DefenderStatus(false, false, reason.MessageKey, reason.Detail), threats);
+            phase.Set(null);
+            return (new DefenderStatus(false, false, reason.MessageKey, reason.Detail), Array.Empty<ThreatItem>());
         }
 
-        progress?.Report(new SecurityProgress(null, "Sec.PhaseDefenderScan", string.Empty));
-        var (scanned, scanError) = await DefenderClient.RunFullScanAsync(cancellationToken).ConfigureAwait(false);
+        phase.Set(request.Mode switch
+        {
+            SecurityScanMode.Quick => "Sec.PhaseDefenderQuick",
+            SecurityScanMode.Custom => "Sec.PhaseDefenderCustom",
+            _ => "Sec.PhaseDefenderScan"
+        });
+        var (scanned, scanError) = await DefenderClient.RunScanAsync(request, cancellationToken).ConfigureAwait(false);
 
         // Read detections even when the scan failed: threats found earlier
         // (real-time protection, previous scans) are still actionable.
-        progress?.Report(new SecurityProgress(null, "Sec.PhaseDefenderResults", string.Empty));
+        phase.Set("Sec.PhaseDefenderResults");
         var (json, queryError) = await QueryThreatsAsync(cancellationToken).ConfigureAwait(false);
+        phase.Set(null);
 
+        IReadOnlyList<ThreatItem> threats = Array.Empty<ThreatItem>();
         if (json is not null)
         {
             try
             {
-                threats.AddRange(DefenderClient.ParseThreats(
-                    json,
-                    Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+                threats = DefenderClient.ParseThreats(json, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
             }
             catch (Exception exception)
             {
@@ -61,16 +108,7 @@ public sealed class SecurityScanService
             ? "Sec.Defender.ScanFailed"
             : queryError is not null ? "Sec.Defender.QueryFailed" : null;
 
-        var ordered = threats
-            .OrderByDescending(threat => threat.Severity)
-            .ThenBy(threat => threat.Source)
-            .ToList();
-
-        return new SecurityScanResult(
-            started,
-            DateTimeOffset.Now,
-            new DefenderStatus(true, scanned, messageKey, scanError ?? queryError),
-            ordered);
+        return (new DefenderStatus(true, scanned, messageKey, scanError ?? queryError), threats);
     }
 
     private async Task<(string? Json, string? Error)> QueryThreatsAsync(CancellationToken cancellationToken)
@@ -94,5 +132,65 @@ public sealed class SecurityScanService
         return operation is { Success: true } && !string.IsNullOrWhiteSpace(operation.Output)
             ? (operation.Output.Trim(), null)
             : (null, operation?.Message ?? result.Log);
+    }
+
+    private static async Task ObserveAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch
+        {
+            // the primary failure is rethrown by the caller
+        }
+    }
+
+    /// <summary>
+    /// Merges progress from the two concurrent passes: while a Defender phase is
+    /// active its label wins, and heuristic reports only update the current path.
+    /// </summary>
+    private sealed class PhaseProgress
+    {
+        private readonly IProgress<SecurityProgress>? _inner;
+        private volatile string? _defenderPhase;
+
+        public PhaseProgress(IProgress<SecurityProgress>? inner)
+        {
+            _inner = inner;
+        }
+
+        public void Set(string? defenderPhase)
+        {
+            _defenderPhase = defenderPhase;
+            if (defenderPhase is not null)
+            {
+                _inner?.Report(new SecurityProgress(defenderPhase, string.Empty));
+            }
+        }
+
+        public IProgress<SecurityProgress>? ForHeuristic()
+        {
+            if (_inner is null)
+            {
+                return null;
+            }
+
+            return new SyncProgress(report =>
+                _inner.Report(report with { PhaseKey = _defenderPhase ?? report.PhaseKey }));
+        }
+    }
+
+    /// <summary>Forwards reports synchronously (the inner Progress already marshals to the UI).</summary>
+    private sealed class SyncProgress : IProgress<SecurityProgress>
+    {
+        private readonly Action<SecurityProgress> _report;
+
+        public SyncProgress(Action<SecurityProgress> report)
+        {
+            _report = report;
+        }
+
+        public void Report(SecurityProgress value) => _report(value);
     }
 }

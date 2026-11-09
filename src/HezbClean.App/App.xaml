@@ -12,7 +12,6 @@
                 <ResourceDictionary Source="Resources/Strings.vi.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <conv:BytesToSizeConverter x:Key="BytesToSize" />
             <conv:SafetyToBrushConverter x:Key="SafetyToBrush" />
             <conv:SeverityToBrushConverter x:Key="SeverityToBrush" />
             <conv:CategoryBadgeConverter x:Key="CategoryBadge" />

@@ -45,9 +45,6 @@ public static class HeuristicRules
         "downloadstring", "downloadfile", "invoke-expression", "iex(", "iex ", "frombase64string"
     };
 
-    public static bool IsExecutableExtension(string fileName)
-        => ExecutableExtensions.Contains(Path.GetExtension(fileName));
-
     public static HeuristicVerdict? EvaluateFile(string fileName, FileContext context)
     {
         if (fileName.Contains(RightToLeftOverride))

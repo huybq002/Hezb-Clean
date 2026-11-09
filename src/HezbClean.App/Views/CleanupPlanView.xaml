@@ -14,7 +14,7 @@
             <Border Style="{StaticResource InfoCallout}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}"
-                               Foreground="{StaticResource BlueBrush}" Margin="0,1,12,0" />
+                               Foreground="{DynamicResource BlueBrush}" Margin="0,1,12,0" />
                     <TextBlock Text="{DynamicResource Plan.DryRunNote}" Style="{StaticResource Muted}"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
                 </StackPanel>
@@ -41,7 +41,7 @@
                         <ItemsControl ItemsSource="{Binding Actions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                                             Padding="18,12">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -61,25 +61,25 @@
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{Binding Safety, Converter={StaticResource SafetyToBrush}, ConverterParameter=Fg}" />
                                                     </Border>
-                                                    <Border Background="{StaticResource SurfaceAltBrush}"
+                                                    <Border Background="{DynamicResource SurfaceAltBrush}"
                                                             CornerRadius="999" Padding="8,3" Margin="6,0,0,0"
                                                             VerticalAlignment="Center"
                                                             Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="{DynamicResource Common.Admin}" FontSize="10"
-                                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}"
                                                            TextWrapping="Wrap" Margin="0,4,0,0" />
                                                 <TextBlock Text="{Binding WarningText}"
-                                                           Foreground="{StaticResource AmberBrush}" FontSize="11.5"
+                                                           Foreground="{DynamicResource AmberBrush}" FontSize="11.5"
                                                            TextWrapping="Wrap" Margin="0,5,0,0"
                                                            Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVis}}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="14"
                                                        FontWeight="SemiBold" HorizontalAlignment="Right"
                                                        VerticalAlignment="Top" Margin="0,2,0,0"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -103,7 +103,7 @@
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <TextBlock Text="&#xE7BA;" Style="{StaticResource IconGlyph}" FontSize="12"
-                                               Foreground="{StaticResource AmberBrush}" Margin="0,1,8,0" />
+                                               Foreground="{DynamicResource AmberBrush}" Margin="0,1,8,0" />
                                     <TextBlock Text="{Binding}" Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                MaxWidth="300" />
                                 </StackPanel>
@@ -119,10 +119,10 @@
                     <Border Style="{StaticResource Divider}" Margin="0,16,0,14" />
 
                     <TextBlock Text="{DynamicResource Plan.ConfirmLabel}" Style="{StaticResource CardTitle}" />
-                    <Border Background="{StaticResource SurfaceAltBrush}" CornerRadius="8" Padding="10,6"
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="10,6"
                             HorizontalAlignment="Left" Margin="0,8,0,8">
                         <TextBlock Text="{Binding ConfirmationWord}" FontFamily="Consolas" FontWeight="Bold"
-                                   Foreground="{StaticResource RedBrush}" />
+                                   Foreground="{DynamicResource RedBrush}" />
                     </Border>
                     <TextBox Style="{StaticResource AppTextBox}"
                              Text="{Binding ConfirmationText, UpdateSourceTrigger=PropertyChanged}" />

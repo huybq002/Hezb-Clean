@@ -6,7 +6,7 @@
              mc:Ignorable="d">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,2,0">
-            <Border CornerRadius="20" Padding="26" Background="{StaticResource HeroGradientBrush}">
+            <Border CornerRadius="20" Padding="26" Background="{DynamicResource HeroGradientBrush}">
                 <StackPanel>
                     <Grid>
                         <StackPanel Margin="0,0,240,0">
@@ -65,14 +65,14 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Dash.LastScan}" Style="{StaticResource Muted}" />
                         <TextBlock Text="{Binding LastScanText}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Dash.Drive}" Style="{StaticResource Muted}" />
                         <TextBlock Text="{Binding DriveLabel}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
                         <TextBlock Text="{Binding TotalText}" Style="{StaticResource Tiny}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
@@ -116,7 +116,7 @@
                                            TextWrapping="Wrap" Height="34" TextTrimming="CharacterEllipsis" />
                                 <Grid Margin="0,10,0,0">
                                     <TextBlock Text="{Binding SizeText}" FontSize="16" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <Button Content="{DynamicResource Common.Details}"
                                             Style="{StaticResource GhostButton}" HorizontalAlignment="Right"
                                             Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -135,10 +135,10 @@
             <Border Style="{StaticResource InfoCallout}" Margin="0,10,0,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}"
-                               Foreground="{StaticResource BlueBrush}" Margin="0,1,12,0" />
+                               Foreground="{DynamicResource BlueBrush}" Margin="0,1,12,0" />
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Dash.TipTitle}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="{DynamicResource Dash.TipBody}" Style="{StaticResource Muted}"
                                    TextWrapping="Wrap" Margin="0,3,0,0" />
                     </StackPanel>

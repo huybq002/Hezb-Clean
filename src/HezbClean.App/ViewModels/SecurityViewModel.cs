@@ -103,6 +103,8 @@ public sealed class SecurityViewModel : ObservableObject
     private string _elapsedText = "00:00";
     private string? _defenderNotice;
     private string _summaryText = string.Empty;
+    private SecurityScanMode _mode = SecurityScanMode.Quick;
+    private string _customPath = string.Empty;
 
     public SecurityViewModel(SecurityScanService scanService, ThreatRemover remover)
     {
@@ -111,7 +113,8 @@ public sealed class SecurityViewModel : ObservableObject
         _phaseText = LocalizationService.T("Sec.Idle");
         Threats = new ObservableCollection<ThreatRowViewModel>();
 
-        StartCommand = new AsyncRelayCommand(StartAsync, () => !IsBusy);
+        StartCommand = new AsyncRelayCommand(StartAsync, () => !IsBusy && CanStartMode);
+        BrowseCommand = new RelayCommand(Browse, () => !IsBusy);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsScanning);
         RemoveCommand = new AsyncRelayCommand(RemoveSelectedAsync, () => !IsBusy && SelectedCount > 0);
         SelectAllCommand = new RelayCommand(() => SetAll(true), () => !IsBusy);
@@ -127,7 +130,55 @@ public sealed class SecurityViewModel : ObservableObject
     public ObservableCollection<ThreatRowViewModel> Threats { get; }
 
     public ICommand StartCommand { get; }
+    public ICommand BrowseCommand { get; }
     public ICommand CancelCommand { get; }
+
+    /// <summary>Quick by default: minutes instead of the hours a full scan can take.</summary>
+    public SecurityScanMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (SetProperty(ref _mode, value))
+            {
+                OnPropertyChanged(nameof(IsCustomMode));
+                OnPropertyChanged(nameof(ModeHint));
+                RefreshCommands();
+            }
+        }
+    }
+
+    public bool IsCustomMode => Mode == SecurityScanMode.Custom;
+
+    public string ModeHint => LocalizationService.T($"Sec.ModeHint.{Mode}");
+
+    public string CustomPath
+    {
+        get => _customPath;
+        set
+        {
+            if (SetProperty(ref _customPath, value))
+            {
+                RefreshCommands();
+            }
+        }
+    }
+
+    private bool CanStartMode
+    {
+        get
+        {
+            if (Mode != SecurityScanMode.Custom)
+            {
+                return true;
+            }
+
+            var path = CustomPath.Trim();
+            return path.Length > 0 &&
+                   System.IO.Path.IsPathFullyQualified(path) &&
+                   (System.IO.Directory.Exists(path) || System.IO.File.Exists(path));
+        }
+    }
     public ICommand RemoveCommand { get; }
     public ICommand SelectAllCommand { get; }
     public ICommand ClearSelectionCommand { get; }
@@ -248,7 +299,10 @@ public sealed class SecurityViewModel : ObservableObject
 
         try
         {
-            var result = await _scanService.ScanAsync(progress, _cts.Token);
+            var result = await _scanService.ScanAsync(
+                new SecurityScanRequest(Mode, Mode == SecurityScanMode.Custom ? CustomPath.Trim() : null),
+                progress,
+                _cts.Token);
             foreach (var threat in result.Threats)
             {
                 var row = new ThreatRowViewModel(threat);
@@ -341,6 +395,20 @@ public sealed class SecurityViewModel : ObservableObject
         }
     }
 
+    private void Browse()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = LocalizationService.T("Sec.ChooseFolder"),
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            CustomPath = dialog.FolderName;
+        }
+    }
+
     private void SetAll(bool selected)
     {
         foreach (var row in Threats)
@@ -362,6 +430,7 @@ public sealed class SecurityViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsBusy));
         (StartCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (BrowseCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (CancelCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (RemoveCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (SelectAllCommand as RelayCommand)?.RaiseCanExecuteChanged();

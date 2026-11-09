@@ -10,8 +10,8 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <StackPanel Orientation="Horizontal">
-                            <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="999" Padding="10,5">
-                                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource AccentDarkBrush}"
+                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,5">
+                                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource AccentDarkBrush}"
                                            FontWeight="SemiBold" FontSize="11.5" />
                             </Border>
                             <TextBlock Text="{Binding DriveLabel}" Style="{StaticResource Muted}"
@@ -20,11 +20,11 @@
                     </Grid>
 
                     <CheckBox Content="{DynamicResource Scan.FullScanLabel}" IsChecked="{Binding FullScan}"
-                              Foreground="{StaticResource TextSecondaryBrush}"
+                              Foreground="{DynamicResource TextSecondaryBrush}"
                               HorizontalAlignment="Left" />
 
                     <TextBlock Text="{Binding PercentText}" FontSize="46" FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"
                                Margin="0,20,0,2" />
                     <TextBlock Text="{Binding PhaseText}" Style="{StaticResource Muted}"
                                HorizontalAlignment="Center" />
@@ -34,7 +34,7 @@
                     <TextBlock Text="{DynamicResource Scan.CurrentPath}" Style="{StaticResource Tiny}"
                                Margin="0,16,0,4" />
                     <TextBlock Text="{Binding CurrentPath}" FontFamily="Consolas" FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
                     <Grid Margin="0,20,0,0">
                         <Grid.ColumnDefinitions>
@@ -42,28 +42,28 @@
                             <ColumnDefinition />
                             <ColumnDefinition />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Background="{StaticResource SurfaceAltBrush}" CornerRadius="12"
+                        <Border Grid.Column="0" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12"
                                 Padding="16" Margin="0,0,12,0">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Scan.Files}" Style="{StaticResource Tiny}" />
                                 <TextBlock Text="{Binding FilesText}" FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Background="{StaticResource SurfaceAltBrush}" CornerRadius="12"
+                        <Border Grid.Column="1" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12"
                                 Padding="16" Margin="0,0,12,0">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Scan.Bytes}" Style="{StaticResource Tiny}" />
                                 <TextBlock Text="{Binding BytesText}" FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" Background="{StaticResource SurfaceAltBrush}" CornerRadius="12"
+                        <Border Grid.Column="2" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12"
                                 Padding="16">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Scan.Elapsed}" Style="{StaticResource Tiny}" />
                                 <TextBlock Text="{Binding ElapsedText}" FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -82,7 +82,7 @@
             <Border Style="{StaticResource InfoCallout}" Margin="0,14,0,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}"
-                               Foreground="{StaticResource BlueBrush}" Margin="0,1,12,0" />
+                               Foreground="{DynamicResource BlueBrush}" Margin="0,1,12,0" />
                     <TextBlock Text="{DynamicResource Scan.ReadOnlyNote}" Style="{StaticResource Muted}"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
                 </StackPanel>

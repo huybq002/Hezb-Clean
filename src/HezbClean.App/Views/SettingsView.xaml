@@ -4,71 +4,92 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
+    <UserControl.Resources>
+        <!-- Label + hint on the left, value on the right. -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="FieldValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentDarkBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="900" HorizontalAlignment="Left" Margin="0,0,2,0">
+        <StackPanel MaxWidth="860" Margin="0,0,12,8">
+            <!-- Appearance -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource Settings.Language}" Style="{StaticResource SectionTitle}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                        <RadioButton Content="{DynamicResource Settings.Vietnamese}" GroupName="Language"
-                                     IsChecked="{Binding IsVietnamese, Mode=TwoWay}" Margin="0,0,24,0"
-                                     FontSize="13" />
-                        <RadioButton Content="{DynamicResource Settings.English}" GroupName="Language"
-                                     IsChecked="{Binding IsEnglish, Mode=TwoWay}" FontSize="13" />
+                    <TextBlock Text="{DynamicResource Settings.Appearance}" Style="{StaticResource SectionTitle}" />
+
+                    <TextBlock Text="{DynamicResource Settings.Theme}" Style="{StaticResource FieldLabel}" Margin="0,16,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Content="{DynamicResource Settings.ThemeSystem}" Style="{StaticResource ChipStyle}"
+                                     GroupName="Theme"
+                                     IsChecked="{Binding Theme, Converter={StaticResource EnumToBool}, ConverterParameter=System, Mode=TwoWay}" />
+                        <RadioButton Content="{DynamicResource Settings.ThemeLight}" Style="{StaticResource ChipStyle}"
+                                     GroupName="Theme"
+                                     IsChecked="{Binding Theme, Converter={StaticResource EnumToBool}, ConverterParameter=Light, Mode=TwoWay}" />
+                        <RadioButton Content="{DynamicResource Settings.ThemeDark}" Style="{StaticResource ChipStyle}"
+                                     GroupName="Theme"
+                                     IsChecked="{Binding Theme, Converter={StaticResource EnumToBool}, ConverterParameter=Dark, Mode=TwoWay}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{DynamicResource Settings.Language}" Style="{StaticResource FieldLabel}" Margin="0,18,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Content="{DynamicResource Settings.Vietnamese}" Style="{StaticResource ChipStyle}"
+                                     GroupName="Language" IsChecked="{Binding IsVietnamese, Mode=TwoWay}" />
+                        <RadioButton Content="{DynamicResource Settings.English}" Style="{StaticResource ChipStyle}"
+                                     GroupName="Language" IsChecked="{Binding IsEnglish, Mode=TwoWay}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
+            <!-- Scan -->
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Settings.ScanOptions}" Style="{StaticResource SectionTitle}" />
-                    <CheckBox Content="{DynamicResource Settings.SkipOneDrive}" IsChecked="{Binding SkipOneDrive}"
-                              Margin="0,14,0,0" FontSize="13" />
-                    <TextBlock Text="{DynamicResource Settings.SkipOneDriveHint}" Style="{StaticResource Tiny}"
-                               Margin="24,3,0,0" />
-                    <CheckBox Content="{DynamicResource Settings.SkipReparse}" IsChecked="{Binding SkipReparse}"
-                              Margin="0,12,0,0" FontSize="13" />
-                    <TextBlock Text="{DynamicResource Settings.SkipReparseHint}" Style="{StaticResource Tiny}"
-                               Margin="24,3,0,0" />
 
-                    <Grid Margin="0,18,0,0">
+                    <Grid Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.Parallelism}" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{DynamicResource Settings.Parallelism}" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{DynamicResource Settings.ParallelismHint}" Style="{StaticResource Tiny}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding ParallelismText}" FontSize="18"
-                                   FontWeight="Bold" Foreground="{StaticResource AccentDarkBrush}"
-                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ParallelismText}" Style="{StaticResource FieldValue}"
+                                   FontSize="18" />
                     </Grid>
                     <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True"
                             Value="{Binding Parallelism}" Margin="0,8,0,0" />
 
-                    <TextBlock Text="{DynamicResource Settings.ScheduledScan}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,18,0,0" />
-                    <ComboBox Width="220" HorizontalAlignment="Left" Margin="0,6,0,0"
-                              ItemsSource="{Binding ScheduledOptions}"
-                              DisplayMemberPath="Label"
-                              SelectedValuePath="Hours"
-                              SelectedValue="{Binding ScheduledScanHours, Mode=TwoWay}" />
-                    <TextBlock Text="{DynamicResource Settings.ScheduledScanHint}" Style="{StaticResource Tiny}"
-                               Margin="2,4,0,0" />
-
-                    <TextBlock Text="{DynamicResource Settings.Exclusions}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,18,0,0" />
-                    <TextBox Style="{StaticResource AppTextBox}" Height="86" AcceptsReturn="True"
-                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                             Text="{Binding Exclusions, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" />
-                    <TextBlock Text="{DynamicResource Settings.ExclusionsHint}" Style="{StaticResource Tiny}"
-                               Margin="2,4,0,0" />
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Settings.ScheduledScan}" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{DynamicResource Settings.ScheduledScanHint}" Style="{StaticResource Tiny}"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding ScheduledOptions}"
+                                  DisplayMemberPath="Label"
+                                  SelectedValuePath="Hours"
+                                  SelectedValue="{Binding ScheduledScanHours, Mode=TwoWay}" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
+            <!-- Admin cleanup timeouts -->
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Settings.AdminCleanup}" Style="{StaticResource SectionTitle}" />
@@ -81,14 +102,12 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDismAnalyze}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{DynamicResource Settings.AdminDismAnalyze}" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{DynamicResource Settings.AdminDismAnalyzeHint}" Style="{StaticResource Tiny}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding AdminDismAnalyzeTimeoutMinutes, StringFormat={}{0} min}"
-                                   FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentDarkBrush}"
-                                   VerticalAlignment="Center" />
+                                   Style="{StaticResource FieldValue}" />
                     </Grid>
                     <Slider Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
                             Value="{Binding AdminDismAnalyzeTimeoutMinutes}" Margin="0,6,0,0" />
@@ -99,14 +118,12 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDismCleanup}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{DynamicResource Settings.AdminDismCleanup}" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{DynamicResource Settings.AdminDismCleanupHint}" Style="{StaticResource Tiny}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding AdminDismCleanupTimeoutMinutes, StringFormat={}{0} min}"
-                                   FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentDarkBrush}"
-                                   VerticalAlignment="Center" />
+                                   Style="{StaticResource FieldValue}" />
                     </Grid>
                     <Slider Minimum="5" Maximum="480" TickFrequency="5" IsSnapToTickEnabled="True"
                             Value="{Binding AdminDismCleanupTimeoutMinutes}" Margin="0,6,0,0" />
@@ -117,14 +134,12 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDiskCleanup}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{DynamicResource Settings.AdminDiskCleanup}" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{DynamicResource Settings.AdminDiskCleanupHint}" Style="{StaticResource Tiny}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding AdminDiskCleanupTimeoutMinutes, StringFormat={}{0} min}"
-                                   FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentDarkBrush}"
-                                   VerticalAlignment="Center" />
+                                   Style="{StaticResource FieldValue}" />
                     </Grid>
                     <Slider Minimum="5" Maximum="240" TickFrequency="5" IsSnapToTickEnabled="True"
                             Value="{Binding AdminDiskCleanupTimeoutMinutes}" Margin="0,6,0,0" />
@@ -134,16 +149,17 @@
             <Border Style="{StaticResource WarningCallout}" Margin="0,14,0,0" Padding="16">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" Style="{StaticResource IconGlyph}" FontSize="18"
-                               Foreground="{StaticResource AmberBrush}" Margin="0,1,12,0" />
+                               Foreground="{DynamicResource AmberBrush}" Margin="0,1,12,0" VerticalAlignment="Top" />
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Settings.DryRunLocked}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="{DynamicResource Settings.DryRunLockedHint}" Style="{StaticResource Muted}"
-                                   TextWrapping="Wrap" Margin="0,3,0,0" />
+                                   TextWrapping="Wrap" Margin="0,3,0,0" MaxWidth="720" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
+            <!-- Paths and about -->
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Settings.Paths}" Style="{StaticResource SectionTitle}" />
@@ -155,27 +171,20 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Text="{DynamicResource Settings.DataRoot}" Style="{StaticResource Muted}" />
-                        <TextBlock Grid.Column="1" Text="{Binding DataRoot}" FontFamily="Consolas"
-                                   FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Grid.Row="1" Text="{DynamicResource Settings.RulesPath}"
+                        <TextBlock Grid.Column="1" Text="{Binding DataRoot}" FontFamily="Consolas" FontSize="11.5"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Text="{DynamicResource Settings.LogsPath}"
                                    Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RulesPath}" FontFamily="Consolas"
-                                   FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
-                        <TextBlock Grid.Row="2" Text="{DynamicResource Settings.LogsPath}"
-                                   Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LogsPath}" FontFamily="Consolas"
-                                   FontSize="11.5" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LogsPath}" FontFamily="Consolas"
+                                   FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
                     </Grid>
                     <Button Content="{DynamicResource Settings.OpenLogs}" Command="{Binding OpenLogsCommand}"
-                            Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" />
-                </StackPanel>
-            </Border>
+                            Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" />
 
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                <StackPanel>
+                    <Border Style="{StaticResource Divider}" Margin="0,18,0,16" />
                     <TextBlock Text="{DynamicResource Settings.About}" Style="{StaticResource SectionTitle}" />
                     <TextBlock Text="{Binding AboutText}" Style="{StaticResource Muted}"
                                TextWrapping="Wrap" Margin="0,6,0,0" />
@@ -185,7 +194,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                 <Button Content="{DynamicResource Settings.Save}" Command="{Binding SaveCommand}"
                         Style="{StaticResource PrimaryButton}" />
-                <TextBlock Text="{Binding SavedMessage}" Foreground="{StaticResource GreenBrush}"
+                <TextBlock Text="{Binding SavedMessage}" Foreground="{DynamicResource GreenBrush}"
                            FontSize="12.5" VerticalAlignment="Center" Margin="14,0,0,0"
                            Visibility="{Binding SavedMessage, Converter={StaticResource NonEmptyToVisibility}}" />
             </StackPanel>

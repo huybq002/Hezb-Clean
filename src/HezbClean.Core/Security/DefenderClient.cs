@@ -98,10 +98,50 @@ public static class DefenderClient
     }
 
     /// <summary>
-    /// Runs a Defender full scan (ScanType 2). Can take a long time. On
-    /// cancellation the client is killed and the service-side scan cancelled.
+    /// MpCmdRun arguments for a scan mode: ScanType 1 (quick), 2 (full) or
+    /// 3 (custom, one file or folder). Returns null for an unusable custom path.
     /// </summary>
-    public static async Task<(bool Success, string? Error)> RunFullScanAsync(CancellationToken cancellationToken)
+    public static string? BuildScanArguments(SecurityScanRequest request)
+    {
+        switch (request.Mode)
+        {
+            case SecurityScanMode.Quick:
+                return "-Scan -ScanType 1";
+            case SecurityScanMode.Full:
+                return "-Scan -ScanType 2";
+            default:
+                var path = request.CustomPath?.Trim().TrimEnd('\\');
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    return null;
+                }
+
+                // A bare drive ("D:") must keep its separator to mean the root.
+                if (path.Length == 2 && path[1] == ':')
+                {
+                    path += "\\";
+                }
+
+                if (path.Contains('"') || !Path.IsPathFullyQualified(path))
+                {
+                    return null;
+                }
+
+                // MpCmdRun reads a trailing backslash before the closing quote as
+                // an escaped quote; the drive-root case is the only one left.
+                return path.EndsWith('\\')
+                    ? $"-Scan -ScanType 3 -File {path}"
+                    : $"-Scan -ScanType 3 -File \"{path}\"";
+        }
+    }
+
+    /// <summary>
+    /// Runs a Defender scan for the requested mode. A full scan can take a long
+    /// time. On cancellation the client is killed and the service scan cancelled.
+    /// </summary>
+    public static async Task<(bool Success, string? Error)> RunScanAsync(
+        SecurityScanRequest request,
+        CancellationToken cancellationToken)
     {
         var mpCmdRun = FindMpCmdRun();
         if (mpCmdRun is null)
@@ -109,10 +149,16 @@ public static class DefenderClient
             return (false, "MpCmdRun.exe not found");
         }
 
+        var arguments = BuildScanArguments(request);
+        if (arguments is null)
+        {
+            return (false, "invalid scan path");
+        }
+
         try
         {
             var (exitCode, stdout, stderr) = await ProcessTools
-                .RunCapturedAsync(mpCmdRun, "-Scan -ScanType 2", cancellationToken, killOnCancel: true)
+                .RunCapturedAsync(mpCmdRun, arguments, cancellationToken, killOnCancel: true)
                 .ConfigureAwait(false);
 
             return exitCode is ScanExitNoThreats or ScanExitThreatsFound

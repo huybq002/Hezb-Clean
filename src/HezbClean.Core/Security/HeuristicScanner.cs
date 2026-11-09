@@ -37,6 +37,28 @@ public sealed record HeuristicScanOptions(
             HeuristicScanner.ReadRegistryAutoruns);
     }
 
+    /// <summary>
+    /// Options for one scan mode, derived from <paramref name="baseline"/> (the
+    /// full-scan defaults):
+    /// Quick keeps every persistence check but only sweeps the top two levels;
+    /// Custom sweeps only the chosen folder and skips persistence checks.
+    /// </summary>
+    public static HeuristicScanOptions ForRequest(SecurityScanRequest request, HeuristicScanOptions baseline)
+    {
+        return request.Mode switch
+        {
+            SecurityScanMode.Quick => baseline with { MaxSweepDepth = 1 },
+            SecurityScanMode.Custom => new HeuristicScanOptions(
+                string.IsNullOrWhiteSpace(request.CustomPath) ? Array.Empty<string>() : new[] { request.CustomPath },
+                Array.Empty<string>(),
+                Array.Empty<string>(),
+                baseline.SuspiciousAutorunRoots,
+                () => Array.Empty<AutorunEntry>(),
+                MaxSweepDepth: 12),
+            _ => baseline
+        };
+    }
+
     private static IReadOnlyList<string> Distinct(params string[] paths)
         => paths.Where(path => !string.IsNullOrWhiteSpace(path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -70,7 +92,7 @@ public static class HeuristicScanner
     {
         var threats = new List<ThreatItem>();
 
-        progress?.Report(new SecurityProgress(null, "Sec.PhaseAutoruns", string.Empty));
+        progress?.Report(new SecurityProgress("Sec.PhaseAutoruns", string.Empty));
         foreach (var entry in SafeRead(options.ReadAutoruns))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -180,6 +202,13 @@ public static class HeuristicScanner
         IProgress<SecurityProgress>? progress,
         CancellationToken cancellationToken)
     {
+        if (File.Exists(root))
+        {
+            // Custom scan of a single file.
+            AddFileThreat(Path.GetFileName(root), root, context, threats);
+            return;
+        }
+
         if (!Directory.Exists(root))
         {
             return;
@@ -192,7 +221,7 @@ public static class HeuristicScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (directory, depth) = stack.Pop();
-            progress?.Report(new SecurityProgress(null, "Sec.PhaseFiles", directory));
+            progress?.Report(new SecurityProgress("Sec.PhaseFiles", directory));
 
             foreach (var entry in FastScanner.Enumerate(directory, cancellationToken))
             {
@@ -211,24 +240,29 @@ public static class HeuristicScanner
                     continue;
                 }
 
-                if (HeuristicRules.EvaluateFile(entry.Name, context) is not { } verdict)
-                {
-                    continue;
-                }
-
-                threats.Add(new ThreatItem(
-                    $"h-{threats.Count}",
-                    ThreatSource.Heuristic,
-                    ThreatKind.File,
-                    verdict.Severity,
-                    entry.Name,
-                    entry.FullPath,
-                    verdict.ReasonKey,
-                    null,
-                    new[] { entry.FullPath },
-                    null,
-                    CanRemove: true));
+                AddFileThreat(entry.Name, entry.FullPath, context, threats);
             }
         }
+    }
+
+    private static void AddFileThreat(string name, string fullPath, FileContext context, List<ThreatItem> threats)
+    {
+        if (HeuristicRules.EvaluateFile(name, context) is not { } verdict)
+        {
+            return;
+        }
+
+        threats.Add(new ThreatItem(
+            $"h-{threats.Count}",
+            ThreatSource.Heuristic,
+            ThreatKind.File,
+            verdict.Severity,
+            name,
+            fullPath,
+            verdict.ReasonKey,
+            null,
+            new[] { fullPath },
+            null,
+            CanRemove: true));
     }
 }

@@ -87,10 +87,10 @@ public sealed record ExecutionReport(
 public sealed class AppSettings
 {
     public string Language { get; set; } = "vi-VN";
-    public bool SkipOneDrivePlaceholders { get; set; } = true;
-    public bool SkipReparsePoints { get; set; } = true;
+
+    /// <summary>"System", "Light" or "Dark".</summary>
+    public string Theme { get; set; } = "System";
     public int Parallelism { get; set; } = 4;
-    public string Exclusions { get; set; } = string.Empty;
     public string RelocateRoot { get; set; } = HezbClean.Core.AppRoot.Moved;
     public int ScheduledScanHours { get; set; }
 

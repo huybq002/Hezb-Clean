@@ -65,7 +65,7 @@
                     <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                                         Padding="18,11">
                                     <StackPanel>
                                         <Grid>
@@ -88,7 +88,7 @@
                                                     Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}"
                                                     VerticalAlignment="Center">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10"
-                                                           Foreground="{StaticResource TextMutedBrush}">
+                                                           Foreground="{DynamicResource TextMutedBrush}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Text" Value="&#xE76C;" />
@@ -119,7 +119,7 @@
 
                                             <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="14"
                                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
                                             <TextBlock Grid.Column="4" Text="{Binding ItemsText}" Style="{StaticResource Muted}"
                                                        VerticalAlignment="Center" />
                                             <Border Grid.Column="5" Background="{Binding Safety, Converter={StaticResource SafetyToBrush}}"
@@ -128,12 +128,12 @@
                                                 <TextBlock Text="{Binding SafetyText}" FontSize="10.5" FontWeight="SemiBold"
                                                            Foreground="{Binding Safety, Converter={StaticResource SafetyToBrush}, ConverterParameter=Fg}" />
                                             </Border>
-                                            <Border Grid.Column="6" Background="{StaticResource SurfaceAltBrush}"
+                                            <Border Grid.Column="6" Background="{DynamicResource SurfaceAltBrush}"
                                                     CornerRadius="999" Padding="8,4" HorizontalAlignment="Left"
                                                     VerticalAlignment="Center"
                                                     Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="{DynamicResource Common.Admin}" FontSize="10.5"
-                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </Border>
                                             <Button Grid.Column="7" Content="{DynamicResource Common.Details}"
                                                     Command="{Binding DetailsCommand}" Style="{StaticResource GhostButton}"
@@ -158,16 +158,16 @@
                                                             <StackPanel Grid.Column="1">
                                                                 <TextBlock Text="{Binding Name}" FontSize="12.5"
                                                                            FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                 <TextBlock Text="{Binding Path}" FontFamily="Consolas"
                                                                            FontSize="10.5"
-                                                                           Foreground="{StaticResource TextMutedBrush}"
+                                                                           Foreground="{DynamicResource TextMutedBrush}"
                                                                            TextTrimming="CharacterEllipsis" />
                                                             </StackPanel>
                                                             <TextBlock Grid.Column="2" Text="{Binding SizeText}"
                                                                        FontSize="12.5" VerticalAlignment="Center"
                                                                        HorizontalAlignment="Right"
-                                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -211,7 +211,7 @@
 
             <TextBlock Grid.Row="0" Text="{DynamicResource Results.MoveDestinationInvalid}"
                        Style="{StaticResource Muted}"
-                       Foreground="{StaticResource RedBrush}"
+                       Foreground="{DynamicResource RedBrush}"
                        Margin="0,0,0,10"
                        HorizontalAlignment="Left"
                        Visibility="{Binding MoveDestinationValid, Converter={StaticResource InverseBoolToVisibility}}" />

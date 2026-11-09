@@ -6,13 +6,19 @@
              mc:Ignorable="d">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,2,0">
-            <Border Style="{StaticResource Card}" Padding="32" Margin="0,0,0,0"
+            <!-- Empty state: one card with the message and the next step. -->
+            <Border Style="{StaticResource Card}" Padding="40,36"
                     Visibility="{Binding HasReport, Converter={StaticResource InverseBoolToVisibility}}">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}"
-                               Foreground="{StaticResource BlueBrush}" Margin="0,1,12,0" />
+                <StackPanel HorizontalAlignment="Center">
+                    <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource BlueSoftBrush}"
+                            HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE9F9;" Style="{StaticResource IconGlyph}" FontSize="22"
+                                   Foreground="{DynamicResource BlueBrush}" HorizontalAlignment="Center" />
+                    </Border>
                     <TextBlock Text="{DynamicResource Report.NoReport}" Style="{StaticResource Muted}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                               TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460" Margin="0,14,0,0" />
+                    <Button Content="{DynamicResource Report.Rescan}" Command="{Binding RescanCommand}"
+                            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,18,0,0" />
                 </StackPanel>
             </Border>
 
@@ -26,9 +32,9 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE73E;" Style="{StaticResource IconGlyph}" FontSize="18"
-                                       Foreground="{StaticResource GreenBrush}" Margin="0,0,10,0" />
+                                       Foreground="{DynamicResource GreenBrush}" Margin="0,0,10,0" />
                             <TextBlock Text="{DynamicResource Report.SuccessTitle}" FontSize="18"
-                                       FontWeight="SemiBold" Foreground="{StaticResource GreenBrush}" />
+                                       FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}" />
                         </StackPanel>
                         <TextBlock Text="{DynamicResource Report.SuccessBody}" Style="{StaticResource Muted}"
                                    TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="620"
@@ -36,7 +42,7 @@
                         <TextBlock Text="{DynamicResource Report.Freed}" Style="{StaticResource Muted}"
                                    Margin="0,18,0,0" />
                         <TextBlock Text="{Binding FreedText}" FontSize="40" FontWeight="Bold"
-                                   Foreground="{StaticResource GreenBrush}" />
+                                   Foreground="{DynamicResource GreenBrush}" />
                         <TextBlock Text="{DynamicResource Report.DemoNote}" Style="{StaticResource Tiny}"
                                    Margin="0,4,0,0"
                                    Visibility="{Binding IsPreview, Converter={StaticResource BoolToVis}}" />
@@ -102,7 +108,7 @@
                     <ItemsControl Grid.Row="2" ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                                         Padding="20,12">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -112,15 +118,15 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
                                             <TextBlock Text="{Binding Message}" FontSize="11"
-                                                       Foreground="{StaticResource RedBrush}" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource RedBrush}" TextWrapping="Wrap"
                                                        MaxWidth="460"
                                                        Visibility="{Binding Message, Converter={StaticResource NonEmptyToVisibility}}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="13"
                                                    FontWeight="SemiBold" HorizontalAlignment="Right"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                                         <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="12"
                                                    FontWeight="SemiBold" HorizontalAlignment="Right"
                                                    Foreground="{Binding Status, Converter={StaticResource StepStatusToBrush}}" />
@@ -132,23 +138,18 @@
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                <Grid>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="{DynamicResource Report.ExportCsv}" Command="{Binding ExportCsvCommand}"
-                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
-                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="{DynamicResource Report.ExportJson}" Command="{Binding ExportJsonCommand}"
-                                Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
-                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="{DynamicResource Report.ExportHtml}" Command="{Binding ExportHtmlCommand}"
-                                Style="{StaticResource SecondaryButton}"
-                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
-                    <Button Content="{DynamicResource Report.Rescan}" Command="{Binding RescanCommand}"
-                            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" />
-                </Grid>
-            </Border>
+            <Grid Margin="0,16,0,0" Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="{DynamicResource Report.ExportCsv}" Command="{Binding ExportCsvCommand}"
+                            Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                    <Button Content="{DynamicResource Report.ExportJson}" Command="{Binding ExportJsonCommand}"
+                            Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                    <Button Content="{DynamicResource Report.ExportHtml}" Command="{Binding ExportHtmlCommand}"
+                            Style="{StaticResource SecondaryButton}" />
+                </StackPanel>
+                <Button Content="{DynamicResource Report.Rescan}" Command="{Binding RescanCommand}"
+                        Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" />
+            </Grid>
 
             <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource Muted}" Margin="4,10,0,0"
                        Visibility="{Binding StatusMessage, Converter={StaticResource NonEmptyToVisibility}}" />

@@ -24,6 +24,7 @@ public partial class App : Application
         var settingsService = new SettingsService();
         var settings = settingsService.Load();
         LocalizationService.SetLanguage(settings.Language);
+        ThemeService.Apply(ThemeService.Parse(settings.Theme));
 
         var viewModel = new MainViewModel(settingsService, settings);
         var window = new MainWindow { DataContext = viewModel };

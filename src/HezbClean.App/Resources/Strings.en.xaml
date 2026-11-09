@@ -16,12 +16,7 @@
     <sys:String x:Key="Nav.Settings">Settings</sys:String>
 
     <sys:String x:Key="Common.Admin">Admin</sys:String>
-    <sys:String x:Key="Common.Back">Back</sys:String>
-    <sys:String x:Key="Common.Cancel">Cancel</sys:String>
     <sys:String x:Key="Common.Details">Details</sys:String>
-    <sys:String x:Key="Common.OpenFolder">Open folder</sys:String>
-    <sys:String x:Key="Common.Apply">Apply</sys:String>
-    <sys:String x:Key="Common.None">None</sys:String>
 
     <sys:String x:Key="Safety.Safe">Safe</sys:String>
     <sys:String x:Key="Safety.Caution">Caution</sys:String>
@@ -47,8 +42,6 @@
 
     <sys:String x:Key="Scan.Title">Scan drive</sys:String>
     <sys:String x:Key="Scan.Subtitle">Read metadata and aggregate usage by category.</sys:String>
-    <sys:String x:Key="Scan.ModeQuick">Quick scan</sys:String>
-    <sys:String x:Key="Scan.ModeFull">Full scan</sys:String>
     <sys:String x:Key="Scan.FullScanLabel">Full scan (including system folders)</sys:String>
     <sys:String x:Key="Scan.Start">Start scan</sys:String>
     <sys:String x:Key="Scan.Cancel">Cancel scan</sys:String>
@@ -97,14 +90,11 @@
     <sys:String x:Key="Details.Title">Category details</sys:String>
     <sys:String x:Key="Details.Subtitle">Inspect the largest items in this group.</sys:String>
     <sys:String x:Key="Details.TopItems">Largest items</sys:String>
-    <sys:String x:Key="Details.Path">Path</sys:String>
     <sys:String x:Key="Details.AddToPlan">Add to plan</sys:String>
     <sys:String x:Key="Details.OpenFolder">Open folder</sys:String>
     <sys:String x:Key="Details.Back">Back to results</sys:String>
     <sys:String x:Key="Details.PathMissing">This path no longer exists on this machine.</sys:String>
     <sys:String x:Key="Details.Open">Open</sys:String>
-    <sys:String x:Key="Details.ItemsValue">{0} items</sys:String>
-    <sys:String x:Key="Details.AddItemToPlan">Add to clean plan</sys:String>
     <sys:String x:Key="Details.MoveItem">Move</sys:String>
     <sys:String x:Key="Details.SelectAll">Select all</sys:String>
     <sys:String x:Key="Details.SelectedSummary">{0} / {1} items selected</sys:String>
@@ -176,13 +166,14 @@
     <sys:String x:Key="Settings.Title">Settings</sys:String>
     <sys:String x:Key="Settings.Subtitle">Tune scans, language and data locations.</sys:String>
     <sys:String x:Key="Settings.Language">Language</sys:String>
+    <sys:String x:Key="Settings.Appearance">Appearance</sys:String>
+    <sys:String x:Key="Settings.Theme">Theme</sys:String>
+    <sys:String x:Key="Settings.ThemeSystem">Follow Windows</sys:String>
+    <sys:String x:Key="Settings.ThemeLight">Light</sys:String>
+    <sys:String x:Key="Settings.ThemeDark">Dark</sys:String>
     <sys:String x:Key="Settings.Vietnamese">Tiếng Việt</sys:String>
     <sys:String x:Key="Settings.English">English</sys:String>
     <sys:String x:Key="Settings.ScanOptions">Scan options</sys:String>
-    <sys:String x:Key="Settings.SkipOneDrive">Skip cloud-only OneDrive files</sys:String>
-    <sys:String x:Key="Settings.SkipOneDriveHint">Avoid downloading placeholders and reporting wrong sizes.</sys:String>
-    <sys:String x:Key="Settings.SkipReparse">Skip junctions and symlinks</sys:String>
-    <sys:String x:Key="Settings.SkipReparseHint">Prevents duplicate scans and folder loops.</sys:String>
     <sys:String x:Key="Settings.Parallelism">Scan workers</sys:String>
     <sys:String x:Key="Settings.ParallelismHint">1 = gentle, 8 = faster but disk-heavy.</sys:String>
     <sys:String x:Key="Settings.ScheduledScan">Scheduled scan</sys:String>
@@ -197,16 +188,12 @@
     <sys:String x:Key="Settings.AdminDismCleanupHint">Clean the component store (slow on older machines).</sys:String>
     <sys:String x:Key="Settings.AdminDiskCleanup">Disk Cleanup</sys:String>
     <sys:String x:Key="Settings.AdminDiskCleanupHint">Run cleanmgr for Windows Update items.</sys:String>
-    <sys:String x:Key="Settings.Exclusions">Exclusions</sys:String>
-    <sys:String x:Key="Settings.ExclusionsHint">One path or glob per line.</sys:String>
-    <sys:String x:Key="Settings.Safety">Safety</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Always dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Clean principle: nothing is deleted without confirmation.</sys:String>
     <sys:String x:Key="Settings.Save">Save settings</sys:String>
     <sys:String x:Key="Settings.Saved">Settings saved.</sys:String>
     <sys:String x:Key="Settings.Paths">Data locations</sys:String>
     <sys:String x:Key="Settings.DataRoot">Data folder</sys:String>
-    <sys:String x:Key="Settings.RulesPath">Rule catalog</sys:String>
     <sys:String x:Key="Settings.LogsPath">Logs</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Open logs folder</sys:String>
     <sys:String x:Key="Settings.About">About</sys:String>
@@ -226,8 +213,6 @@
     <sys:String x:Key="Cat.Temp.Desc">Windows and installer temp files.</sys:String>
     <sys:String x:Key="Cat.Windows.Name">Windows &amp; system</sys:String>
     <sys:String x:Key="Cat.Windows.Desc">WinREAgent, hiberfil, admin-only cleanup.</sys:String>
-    <sys:String x:Key="Cat.Keep.Name">Keep</sys:String>
-    <sys:String x:Key="Cat.Keep.Desc">OneDrive, Documents, Pictures — never added to a plan.</sys:String>
     <sys:String x:Key="Cat.DriveData.Desc">Drive data — read-only; never added to a plan.</sys:String>
     <sys:String x:Key="Cat.Apps.Name">Apps</sys:String>
     <sys:String x:Key="Cat.Apps.Desc">Installed apps — select to remove from Windows.</sys:String>
@@ -263,14 +248,24 @@
     <sys:String x:Key="Warn.Admin">Requires the admin helper — not enabled yet; this action is skipped.</sys:String>
     <sys:String x:Key="Warn.Dism">DISM /ResetBase removes the ability to roll back Windows updates.</sys:String>
     <sys:String x:Key="Warn.Uninstall">The app will be removed from the machine.</sys:String>
-    <sys:String x:Key="Cat.AppItem.Desc">Installed app — uninstall from Windows.</sys:String>
     <sys:String x:Key="Act.UninstallStore.Detail">Remove the Store app (Remove-AppxPackage).</sys:String>
     <sys:String x:Key="Act.UninstallWin32.Detail">Run the app's own uninstaller.</sys:String>
 
     <sys:String x:Key="Nav.Security">Security</sys:String>
     <sys:String x:Key="Sec.Title">Malware scan</sys:String>
-    <sys:String x:Key="Sec.Subtitle">Full scan with Microsoft Defender plus HezbClean checks for autostart entries and disguised files.</sys:String>
-    <sys:String x:Key="Sec.Start">Start full scan</sys:String>
+    <sys:String x:Key="Sec.Subtitle">Microsoft Defender scan plus HezbClean checks for autostart entries and disguised files.</sys:String>
+    <sys:String x:Key="Sec.StartScan">Start scan</sys:String>
+    <sys:String x:Key="Sec.ModeQuick">Quick scan</sys:String>
+    <sys:String x:Key="Sec.ModeFull">Full scan</sys:String>
+    <sys:String x:Key="Sec.ModeCustom">Custom scan</sys:String>
+    <sys:String x:Key="Sec.ModeHint.Quick">Memory, startup items and places malware usually hides. Usually a few minutes.</sys:String>
+    <sys:String x:Key="Sec.ModeHint.Full">Every file on every drive. Most thorough, can take an hour or more.</sys:String>
+    <sys:String x:Key="Sec.ModeHint.Custom">Only the folder or file you choose.</sys:String>
+    <sys:String x:Key="Sec.CustomPathHint">Folder or file to scan</sys:String>
+    <sys:String x:Key="Sec.Browse">Browse…</sys:String>
+    <sys:String x:Key="Sec.ChooseFolder">Choose a folder to scan</sys:String>
+    <sys:String x:Key="Sec.PhaseDefenderQuick">Microsoft Defender quick scan running…</sys:String>
+    <sys:String x:Key="Sec.PhaseDefenderCustom">Microsoft Defender scanning the selected location…</sys:String>
     <sys:String x:Key="Sec.Cancel">Cancel scan</sys:String>
     <sys:String x:Key="Sec.Idle">Ready to scan</sys:String>
     <sys:String x:Key="Sec.PhaseAutoruns">Checking autostart entries…</sys:String>
@@ -282,7 +277,7 @@
     <sys:String x:Key="Sec.Cancelled">Scan cancelled</sys:String>
     <sys:String x:Key="Sec.Failed">Scan failed</sys:String>
     <sys:String x:Key="Sec.SummaryValue">{0} findings · {1} from Defender · {2} from HezbClean checks</sys:String>
-    <sys:String x:Key="Sec.NotScanned">No scan yet. Start a full scan to look for malware.</sys:String>
+    <sys:String x:Key="Sec.NotScanned">No scan yet. Pick a mode and start a scan.</sys:String>
     <sys:String x:Key="Sec.NoThreats">No threats found.</sys:String>
     <sys:String x:Key="Sec.ScopeNote">HezbClean checks are heuristic and can flag legitimate files. Review each finding before deleting. Deleted items cannot be restored.</sys:String>
     <sys:String x:Key="Sec.ColThreat">Finding</sys:String>

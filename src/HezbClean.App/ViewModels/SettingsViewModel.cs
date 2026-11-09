@@ -15,10 +15,8 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly AppSettings _settings;
     private readonly Action<AppSettings>? _onSaved;
     private bool _isVietnamese;
-    private bool _skipOneDrive;
-    private bool _skipReparse;
+    private ThemeMode _theme;
     private double _parallelism;
-    private string _exclusions;
     private int _scheduledScanHours;
     private int _adminDismAnalyzeTimeoutMinutes;
     private int _adminDismCleanupTimeoutMinutes;
@@ -32,10 +30,8 @@ public sealed class SettingsViewModel : ObservableObject
         _onSaved = onSaved;
 
         _isVietnamese = !settings.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
-        _skipOneDrive = settings.SkipOneDrivePlaceholders;
-        _skipReparse = settings.SkipReparsePoints;
+        _theme = ThemeService.Parse(settings.Theme);
         _parallelism = Math.Clamp(settings.Parallelism, 1, 8);
-        _exclusions = settings.Exclusions;
         _scheduledScanHours = Math.Clamp(settings.ScheduledScanHours, 0, 24);
         _adminDismAnalyzeTimeoutMinutes = Math.Clamp(settings.AdminDismAnalyzeTimeoutMinutes ?? 15, 1, 240);
         _adminDismCleanupTimeoutMinutes = Math.Clamp(settings.AdminDismCleanupTimeoutMinutes ?? 45, 1, 480);
@@ -80,16 +76,10 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public bool SkipOneDrive
+    public ThemeMode Theme
     {
-        get => _skipOneDrive;
-        set => SetProperty(ref _skipOneDrive, value);
-    }
-
-    public bool SkipReparse
-    {
-        get => _skipReparse;
-        set => SetProperty(ref _skipReparse, value);
+        get => _theme;
+        set => SetProperty(ref _theme, value);
     }
 
     public double Parallelism
@@ -105,12 +95,6 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string ParallelismText => $"{Parallelism:0}";
-
-    public string Exclusions
-    {
-        get => _exclusions;
-        set => SetProperty(ref _exclusions, value);
-    }
 
     public IReadOnlyList<ScheduleOptionViewModel> ScheduledOptions { get; }
 
@@ -145,7 +129,6 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string DataRoot => AppPaths.Root;
-    public string RulesPath => Path.Combine(AppPaths.Data, "rules.json");
     public string LogsPath => AppPaths.Logs;
 
     /// <summary>
@@ -179,10 +162,8 @@ public sealed class SettingsViewModel : ObservableObject
     private void Save()
     {
         _settings.Language = IsVietnamese ? "vi-VN" : "en-US";
-        _settings.SkipOneDrivePlaceholders = SkipOneDrive;
-        _settings.SkipReparsePoints = SkipReparse;
+        _settings.Theme = Theme.ToString();
         _settings.Parallelism = (int)Math.Round(Parallelism);
-        _settings.Exclusions = Exclusions;
         _settings.ScheduledScanHours = ScheduledScanHours;
         _settings.AdminDismAnalyzeTimeoutMinutes = AdminDismAnalyzeTimeoutMinutes;
         _settings.AdminDismCleanupTimeoutMinutes = AdminDismCleanupTimeoutMinutes;
