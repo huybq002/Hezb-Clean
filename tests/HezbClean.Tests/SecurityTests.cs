@@ -117,6 +117,61 @@ public sealed class SecurityTests : IDisposable
     }
 
     [Fact]
+    public void ParseThreats_ReadsFilesFromDetections_AsRealDefenderReturnsThem()
+    {
+        // Captured shape from a real machine: Get-MpThreat has Resources = null,
+        // the files are only on the detections; an old quarantined sighting of
+        // the same threat sits next to the new, still actionable one.
+        const string json = """
+        {"Threats":[
+          {"ThreatID":7,"ThreatName":"Virus:DOS/EICAR_Test_File","SeverityID":5,"IsActive":true,"Resources":null},
+          {"ThreatID":8,"ThreatName":"Old:AllHandled","SeverityID":4,"IsActive":true,"Resources":null}
+        ],
+        "Detections":[
+          {"ThreatID":7,"ThreatStatusID":3,"Resources":["file:_C:\\Users\\u\\old\\eicar.txt"]},
+          {"ThreatID":7,"ThreatStatusID":1,"Resources":["file:_C:\\Users\\u\\new\\eicar.txt"]},
+          {"ThreatID":8,"ThreatStatusID":4,"Resources":["file:_C:\\Users\\u\\gone.exe"]}
+        ]}
+        """;
+
+        var threats = DefenderClient.ParseThreats(json, @"C:\Windows");
+
+        var eicar = Assert.Single(threats);
+        Assert.Equal("d-7", eicar.Id);
+        Assert.True(eicar.CanRemove);
+        Assert.Equal(ThreatKind.File, eicar.Kind);
+        Assert.Equal(new[] { @"C:\Users\u\new\eicar.txt" }, eicar.FilesToDelete);
+        Assert.Equal(@"C:\Users\u\new\eicar.txt", eicar.Path);
+    }
+
+    [Fact]
+    public void ParseThreats_HidesActiveDetectionWhoseFileIsAlreadyGone()
+    {
+        const string json = """
+        {"Threats":[{"ThreatID":1,"ThreatName":"X","SeverityID":4,"IsActive":true,"Resources":null}],
+         "Detections":[{"ThreatID":1,"ThreatStatusID":1,"Resources":["file:_C:\\Users\\u\\deleted.exe"]}]}
+        """;
+
+        Assert.Empty(DefenderClient.ParseThreats(json, @"C:\Windows", fileExists: _ => false));
+        Assert.Single(DefenderClient.ParseThreats(json, @"C:\Windows", fileExists: _ => true));
+        // Without an existence check the item is kept (pure parsing).
+        Assert.Single(DefenderClient.ParseThreats(json, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void ParseThreats_KeepsNonFileResourcesAsNotRemovable()
+    {
+        const string json = """
+        {"Threats":[{"ThreatID":2,"ThreatName":"Proc","SeverityID":2,"IsActive":true,"Resources":null}],
+         "Detections":[{"ThreatID":2,"ThreatStatusID":1,"Resources":["process:_pid:77","file:_C:\\gone.exe"]}]}
+        """;
+
+        var threat = Assert.Single(DefenderClient.ParseThreats(json, @"C:\Windows", fileExists: _ => false));
+        Assert.False(threat.CanRemove);
+        Assert.Equal(ThreatKind.Other, threat.Kind);
+    }
+
+    [Fact]
     public void Validator_RejectsUnsafeThreatTargets()
     {
         static string? Validate(AdminOperation operation, params string[] paths)

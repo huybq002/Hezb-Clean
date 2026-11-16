@@ -205,12 +205,17 @@ public static class DefenderClient
     /// Detections Defender already remediated (cleaned, quarantined, removed,
     /// allowed, blocked) are left out.
     /// </summary>
-    public static IReadOnlyList<ThreatItem> ParseThreats(string json, string windowsDirectory)
+    public static IReadOnlyList<ThreatItem> ParseThreats(
+        string json,
+        string windowsDirectory,
+        Func<string, bool>? fileExists = null)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
-        var statusesById = new Dictionary<long, List<int>>();
+        // Get-MpThreat usually returns Resources = null: the affected files are
+        // only listed on the detections (one per time the threat was seen).
+        var detectionsById = new Dictionary<long, List<(int Status, List<string> Resources)>>();
         foreach (var detection in EnumerateArray(root, "Detections"))
         {
             if (TryGetLong(detection, "ThreatID") is not { } id)
@@ -218,12 +223,12 @@ public static class DefenderClient
                 continue;
             }
 
-            if (!statusesById.TryGetValue(id, out var list))
+            if (!detectionsById.TryGetValue(id, out var list))
             {
-                statusesById[id] = list = new List<int>();
+                detectionsById[id] = list = new List<(int, List<string>)>();
             }
 
-            list.Add((int)(TryGetLong(detection, "ThreatStatusID") ?? 0));
+            list.Add(((int)(TryGetLong(detection, "ThreatStatusID") ?? 0), EnumerateStrings(detection, "Resources").ToList()));
         }
 
         var threats = new List<ThreatItem>();
@@ -234,23 +239,44 @@ public static class DefenderClient
                 continue;
             }
 
-            var isActive = GetBool(threat, "IsActive");
-            var remediated = statusesById.TryGetValue(id, out var statuses) &&
-                             statuses.Count > 0 &&
-                             statuses.All(RemediatedStatuses.Contains);
-            if (!isActive && remediated)
+            // Detections Defender already dealt with (cleaned, quarantined,
+            // removed, allowed, blocked) are not offered again; an old
+            // quarantined sighting must not hide, or re-offer, a new one.
+            detectionsById.TryGetValue(id, out var detections);
+            var actionable = detections?.Where(item => !RemediatedStatuses.Contains(item.Status)).ToList()
+                             ?? new List<(int Status, List<string> Resources)>();
+            var hasDetections = detections is { Count: > 0 };
+            if (hasDetections ? actionable.Count == 0 : !GetBool(threat, "IsActive"))
             {
                 continue;
             }
 
             var name = GetString(threat, "ThreatName") ?? $"Threat {id}";
-            var resources = EnumerateStrings(threat, "Resources").ToList();
+            var resources = actionable
+                .SelectMany(item => item.Resources)
+                .Concat(EnumerateStrings(threat, "Resources"))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
             var files = resources
                 .Select(TryGetResourceFile)
                 .Where(path => path is not null)
                 .Select(path => path!)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            if (fileExists is not null && files.Count > 0)
+            {
+                var existing = files.Where(fileExists).ToList();
+                var otherResources = resources.Any(resource => TryGetResourceFile(resource) is null);
+                if (existing.Count == 0 && !otherResources)
+                {
+                    // Defender keeps listing a detection as active after its file
+                    // was deleted by hand: nothing is left to remove.
+                    continue;
+                }
+
+                files = existing;
+            }
 
             var inSystem = files.Any(path => Cleanup.SafetyGuards.IsUnder(path, windowsDirectory));
             var canRemove = files.Count > 0 && !inSystem;

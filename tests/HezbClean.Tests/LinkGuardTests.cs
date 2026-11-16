@@ -28,10 +28,10 @@ public sealed class LinkGuardTests
     [Theory]
     [InlineData("https://vietcombank-xacthuc.top/login", "Link.Reason.BrandImpersonation")]
     [InlineData("https://secure-paypal.account-update.xyz/", "Link.Reason.BrandImpersonation")]
-    [InlineData("https://vietcornbank.com.vn/", "Link.Reason.BrandImpersonation")]
-    [InlineData("https://paypa1.com/signin", "Link.Reason.BrandImpersonation")]
-    [InlineData("https://faceb00k.com/", "Link.Reason.BrandImpersonation")]
-    [InlineData("https://techcombanks.com/", "Link.Reason.BrandImpersonation")]
+    [InlineData("https://vietcornbank.com.vn/", "Link.Reason.Typosquat")]
+    [InlineData("https://paypa1.com/signin", "Link.Reason.Typosquat")]
+    [InlineData("https://faceb00k.com/", "Link.Reason.Typosquat")]
+    [InlineData("https://techcombanks.com/", "Link.Reason.Typosquat")]
     [InlineData("https://shoppee.vn/sale", "Link.Reason.Typosquat")]
     [InlineData("https://vietcombank.com.vn@evil.example/", "Link.Reason.UserInfo")]
     [InlineData("https://xn--pple-43d.com/", "Link.Reason.Homoglyph")]
@@ -46,17 +46,116 @@ public sealed class LinkGuardTests
     }
 
     [Theory]
-    [InlineData("https://bit.ly/3abcXYZ", "Link.Reason.Shortener")]
     [InlineData("https://203.0.113.7/page", "Link.Reason.IpHost")]
-    [InlineData("https://free-gift.click/", "Link.Reason.RiskyTld")]
     [InlineData("http://example.org/account/verify", "Link.Reason.InsecureLogin")]
-    [InlineData("https://example.org:8443/", "Link.Reason.UnusualPort")]
     [InlineData("https://downloads.example.org/setup.exe", "Link.Reason.Download")]
     public void TrickyLinks_AreSuspicious(string url, string expectedReason)
     {
         var verdict = Analyze(url);
         Assert.Equal(LinkRisk.Suspicious, verdict.Risk);
         Assert.Contains(verdict.Reasons, reason => reason.Key == expectedReason);
+    }
+
+    [Theory]
+    [InlineData("https://bit.ly/3abcXYZ")]
+    [InlineData("https://free-gift.click/")]
+    [InlineData("https://example.org:8443/")]
+    [InlineData("https://my-new-cool-shop.com/")]
+    [InlineData("https://xn--e1afmkfd.xn--p1ai/")]
+    public void WeakSignalsAlone_DoNotFlagALink(string url)
+    {
+        var verdict = Analyze(url);
+        Assert.True(verdict.Risk == LinkRisk.Safe, $"{url}: {string.Join(", ", verdict.Reasons.Select(r => r.Key))}");
+        Assert.Empty(verdict.Reasons);
+    }
+
+    [Theory]
+    [InlineData("https://free-gift-now-win.click/")]
+    [InlineData("https://bit.ly:8443/x")]
+    public void TwoWeakSignals_FlagALinkAsSuspicious(string url)
+    {
+        Assert.Equal(LinkRisk.Suspicious, Analyze(url).Risk);
+    }
+
+    [Theory]
+    [InlineData("https://www.google.de/")]
+    [InlineData("https://amazon.co.uk/")]
+    [InlineData("https://www.google.com.br/")]
+    [InlineData("https://shopee.co.id/")]
+    [InlineData("https://dns.google/")]
+    [InlineData("https://cloud.microsoft/")]
+    [InlineData("https://googlevideo.com/")]
+    [InlineData("https://tiktokcdn.com/")]
+    [InlineData("https://amazon-adsystem.com/")]
+    [InlineData("https://hicloud.com/")]
+    public void BrandCountryVersionsAndOwnServices_AreNotImpersonation(string url)
+    {
+        var verdict = Analyze(url);
+        Assert.True(verdict.Risk == LinkRisk.Safe || url.Contains("hicloud"), $"{url}: {string.Join(", ", verdict.Reasons.Select(r => r.Key))}");
+        Assert.DoesNotContain(verdict.Reasons, reason => reason.Level == LinkRisk.Dangerous);
+    }
+
+    [Theory]
+    [InlineData("https://cloud.com/")]
+    [InlineData("https://tdbank.com/")]
+    [InlineData("https://finance.ua/")]
+    [InlineData("https://mbank.pl/")]
+    [InlineData("https://mlstatic.com/")]
+    [InlineData("https://telegra.ph/")]
+    [InlineData("https://shope.ee/")]
+    [InlineData("https://payments-amazon.com/")]
+    [InlineData("https://tiki.ne.jp/")]
+    [InlineData("https://hicloud.com/")]
+    public void RealSitesThatLookLikeABrand_AreSafe(string url)
+    {
+        var verdict = Analyze(url);
+        Assert.True(verdict.Risk == LinkRisk.Safe, $"{url}: {string.Join(", ", verdict.Reasons.Select(r => r.Key + "/" + r.Level))}");
+    }
+
+    [Theory]
+    [InlineData("https://gooogle.com/")]
+    [InlineData("https://googel.com/")]
+    [InlineData("https://paypall.com/")]
+    [InlineData("https://shoppee.vn/")]
+    [InlineData("https://instragram.com/")]
+    [InlineData("https://faceboook.com/")]
+    [InlineData("https://techcombanks.com/")]
+    public void CommonTypingSlipsOfABrand_AreDangerous(string url)
+    {
+        var verdict = Analyze(url);
+        Assert.Equal(LinkRisk.Dangerous, verdict.Risk);
+        Assert.Contains(verdict.Reasons, reason => reason.Key == "Link.Reason.Typosquat");
+    }
+
+    [Theory]
+    [InlineData("https://google.xyz/")]
+    [InlineData("https://paypal.com.evil-site.top/")]
+    [InlineData("https://login-google.com/")]
+    [InlineData("https://amazon.tk/")]
+    [InlineData("https://paypal.evil.com/")]
+    [InlineData("https://secure-paypa1.com/")]
+    public void BrandInAScamContext_IsStillDangerous(string url)
+    {
+        Assert.Equal(LinkRisk.Dangerous, Analyze(url).Risk);
+    }
+
+    [Theory]
+    [InlineData("https://9to5google.com/")]
+    [InlineData("https://googlefans.com/")]
+    [InlineData("https://paypalobjects.com/")]
+    [InlineData("https://google.org/")]
+    [InlineData("https://tiki.ne.jp/")]
+    public void BrandNameWithoutAScamContext_IsNotFlaggedOnItsOwn(string url)
+    {
+        Assert.Equal(LinkRisk.Safe, Analyze(url).Risk);
+    }
+
+    [Fact]
+    public void BrandNameTogetherWithAnotherWeakSignal_IsSuspicious()
+    {
+        var verdict = Analyze("https://my-google-fans-club.com/");
+        Assert.Equal(LinkRisk.Suspicious, verdict.Risk);
+        Assert.Contains(verdict.Reasons, reason => reason.Key == "Link.Reason.BrandImpersonation");
     }
 
     [Fact]

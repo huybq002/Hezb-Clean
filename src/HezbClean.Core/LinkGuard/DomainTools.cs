@@ -8,6 +8,11 @@ public static class DomainTools
 {
     // Multi-label public suffixes common for Vietnamese users. Not a full
     // Public Suffix List: unknown suffixes fall back to "last two labels".
+    private static readonly HashSet<string> GenericSecondLevels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "com", "co", "net", "org", "gov", "edu", "ac", "ne", "or", "go", "gob", "gouv", "nom", "mil", "sch", "ltd", "plc"
+    };
+
     private static readonly HashSet<string> MultiLabelSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
         "com.vn", "net.vn", "org.vn", "edu.vn", "gov.vn", "ac.vn", "info.vn", "biz.vn", "name.vn",
@@ -28,7 +33,11 @@ public static class DomainTools
         }
 
         var lastTwo = $"{labels[^2]}.{labels[^1]}";
-        return MultiLabelSuffixes.Contains(lastTwo)
+
+        // Country domains nearly always put a generic word before the country code
+        // (com.br, ne.jp, co.id): treat those as one public suffix even when listed nowhere.
+        var countrySecondLevel = labels[^1].Length == 2 && GenericSecondLevels.Contains(labels[^2]);
+        return MultiLabelSuffixes.Contains(lastTwo) || countrySecondLevel
             ? $"{labels[^3]}.{lastTwo}"
             : lastTwo;
     }

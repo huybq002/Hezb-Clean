@@ -96,7 +96,10 @@ public sealed class SecurityScanService
         {
             try
             {
-                threats = DefenderClient.ParseThreats(json, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+                threats = DefenderClient.ParseThreats(
+                    json,
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    System.IO.File.Exists);
             }
             catch (Exception exception)
             {
