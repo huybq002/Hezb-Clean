@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Link Guard launcher. Windows starts this exe for every link the user clicks
+    (it is registered as a web browser), so it must stay small and fast: no WPF,
+    no XAML, only HezbClean.Core. Safe links go straight to the real browser; the
+    rest are handed to HezbClean.App for the warning window.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\HezbClean.Core\HezbClean.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>HezbClean.Link</AssemblyName>
+    <RootNamespace>HezbClean.Link</RootNamespace>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>..\HezbClean.App\Assets\hezb.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Short-lived process: tiered PGO instrumentation only adds startup cost. -->
+    <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <!-- Precompile our own assemblies (this exe and HezbClean.Core) when published for a runtime. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+</Project>

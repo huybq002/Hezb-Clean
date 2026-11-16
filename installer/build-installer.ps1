@@ -45,10 +45,15 @@ if (-not $version) { $version = '1.0.0' }
 
 Write-Host "Publishing $version to $publishDir"
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+# Folder publish, not single-file: App publishes the elevated helper and the link
+# launcher into the same folder, so all three share one .NET runtime and start
+# without unpacking a bundle first.
 dotnet publish $project -c $Configuration -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
     -o $publishDir -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
+foreach ($required in 'HezbClean.App.exe', 'HezbClean.Elevated.exe', 'HezbClean.Link.exe') {
+    if (-not (Test-Path (Join-Path $publishDir $required))) { throw "publish is missing $required" }
+}
 
 Write-Host "Compiling installer with $Iscc"
 & $Iscc "/DAppVersion=$version" "/DPublishDir=$publishDir" "/DOutputDir=$outputDir" `

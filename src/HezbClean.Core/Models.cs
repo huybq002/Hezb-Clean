@@ -90,6 +90,12 @@ public sealed class AppSettings
 
     /// <summary>"System", "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
+
+    /// <summary>
+    /// StartMenuInternet key of the browser Link Guard forwards safe links to.
+    /// Empty: the browser that was the Windows default when protection was enabled, else Edge.
+    /// </summary>
+    public string LinkGuardBrowser { get; set; } = string.Empty;
     public int Parallelism { get; set; } = 4;
     public string RelocateRoot { get; set; } = HezbClean.Core.AppRoot.Moved;
     public int ScheduledScanHours { get; set; }

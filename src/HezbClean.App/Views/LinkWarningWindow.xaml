@@ -1,0 +1,70 @@
+<Window x:Class="HezbClean.App.Views.LinkWarningWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Hezb Clean · Link Guard"
+        Width="560"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        ShowInTaskbar="True"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+    <Border Margin="18" Style="{StaticResource Card}" Padding="24,22">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="IconBadge" Width="48" Height="48" CornerRadius="14"
+                        Background="{DynamicResource RedSoftBrush}">
+                    <TextBlock x:Name="IconGlyph" Text="&#xE7BA;" Style="{StaticResource IconGlyph}" FontSize="24"
+                               Foreground="{DynamicResource RedBrush}" HorizontalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="400" />
+                    <TextBlock x:Name="SubtitleText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               MaxWidth="400" Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="{DynamicResource Link.Host}" Style="{StaticResource TableHeader}" Margin="0,20,0,4" />
+            <TextBlock x:Name="HostText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Text="{DynamicResource Link.FullUrl}" Style="{StaticResource TableHeader}" Margin="0,14,0,4" />
+            <TextBox x:Name="UrlText" Style="{StaticResource AppTextBox}" IsReadOnly="True" TextWrapping="Wrap"
+                     FontFamily="Consolas" FontSize="11.5" MaxHeight="90" VerticalScrollBarVisibility="Auto" />
+
+            <TextBlock Text="{DynamicResource Link.Reasons}" Style="{StaticResource TableHeader}" Margin="0,16,0,6" />
+            <ItemsControl x:Name="ReasonList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="7" Height="7" Fill="{Binding Brush}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource RedBrush}" TextWrapping="Wrap"
+                       FontSize="12.5" Margin="0,8,0,0" Visibility="Collapsed" />
+
+            <Grid Margin="0,20,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="OpenButton" Style="{StaticResource GhostButton}" Click="OnOpenAnyway" />
+                    <Button Content="{DynamicResource Link.Copy}" Style="{StaticResource GhostButton}" Click="OnCopy" />
+                </StackPanel>
+                <Button x:Name="CloseButton" Content="{DynamicResource Link.Close}" Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Click="OnClose" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

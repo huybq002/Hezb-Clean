@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HezbClean.Core\HezbClean.Core.csproj" />
     <ProjectReference Include="..\HezbClean.Elevated\HezbClean.Elevated.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\HezbClean.Link\HezbClean.Link.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Target Name="CopyElevatedHelper" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
@@ -15,8 +16,25 @@
     <Copy SourceFiles="@(ElevatedFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- The link launcher must sit next to HezbClean.App.exe: the Windows registration points at it. -->
+  <Target Name="CopyLinkLauncher" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <LinkFiles Include="..\HezbClean.Link\bin\$(Configuration)\net8.0-windows\HezbClean.Link.exe" />
+      <LinkFiles Include="..\HezbClean.Link\bin\$(Configuration)\net8.0-windows\HezbClean.Link.dll" />
+      <LinkFiles Include="..\HezbClean.Link\bin\$(Configuration)\net8.0-windows\HezbClean.Link.runtimeconfig.json" />
+      <LinkFiles Include="..\HezbClean.Link\bin\$(Configuration)\net8.0-windows\HezbClean.Link.deps.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LinkFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="PublishElevatedHelper" AfterTargets="Publish">
     <MSBuild Projects="..\HezbClean.Elevated\HezbClean.Elevated.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishSingleFile=$(PublishSingleFile);PublishDir=$(PublishDir)" />
+  </Target>
+
+  <Target Name="PublishLinkLauncher" AfterTargets="Publish">
+    <MSBuild Projects="..\HezbClean.Link\HezbClean.Link.csproj"
              Targets="Publish"
              Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishSingleFile=$(PublishSingleFile);PublishDir=$(PublishDir)" />
   </Target>

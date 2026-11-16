@@ -53,10 +53,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; Self-contained single-file build: the app and its elevated helper.
-Source: "{#PublishDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PublishDir}\HezbClean.Elevated.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PublishDir}\HezbClean.Elevated.runtimeconfig.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+; Self-contained folder publish shared by three programs: the app, the elevated
+; admin helper and the Link Guard launcher (HezbClean.Link.exe). One copy of the
+; .NET runtime serves all of them, instead of one per single-file exe.
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -64,6 +64,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Remove the Link Guard browser registration (HKCU) so Windows stops offering
+; a browser that no longer exists.
+Filename: "{app}\{#AppExe}"; Parameters: "--unregister-link-guard"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterLinkGuard"
 
 ; User data (%LOCALAPPDATA%\HezbClean: settings, logs, reports, moved folders)
 ; is intentionally kept on uninstall: it may hold folders the user relocated.

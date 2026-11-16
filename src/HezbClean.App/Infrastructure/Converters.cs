@@ -6,6 +6,30 @@ using System.Windows.Data;
 using System.Windows.Media;
 using HezbClean.Core.Models;
 
+public sealed class LinkRiskToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var risk = value is HezbClean.Core.LinkGuard.LinkRisk level ? level : HezbClean.Core.LinkGuard.LinkRisk.Safe;
+        var foreground = string.Equals(parameter as string, "Fg", StringComparison.OrdinalIgnoreCase);
+
+        var key = (risk, foreground) switch
+        {
+            (HezbClean.Core.LinkGuard.LinkRisk.Safe, false) => "GreenSoftBrush",
+            (HezbClean.Core.LinkGuard.LinkRisk.Safe, true) => "GreenBrush",
+            (HezbClean.Core.LinkGuard.LinkRisk.Suspicious, false) => "AmberSoftBrush",
+            (HezbClean.Core.LinkGuard.LinkRisk.Suspicious, true) => "AmberBrush",
+            (_, false) => "RedSoftBrush",
+            _ => "RedBrush"
+        };
+
+        return Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 public sealed class SeverityToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

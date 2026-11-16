@@ -51,6 +51,7 @@ public sealed class MainViewModel : ObservableObject
             new("Plan", "\uE73E"),
             new("Report", "\uE8A5"),
             new("Security", "\uE83D"),
+            new("LinkGuard", "\uE71B"),
             new("Settings", "\uE713")
         };
 
@@ -60,6 +61,12 @@ public sealed class MainViewModel : ObservableObject
         BuildViewModels();
         ShowScreen("Dashboard");
         ApplySchedule(settings.ScheduledScanHours);
+
+        // Keep the offline link blocklists fresh while protection is enabled.
+        if (HezbClean.Core.LinkGuard.BrowserIntegration.IsRegistered())
+        {
+            _ = LinkGuardVM.UpdateBlocklistIfStaleAsync(TimeSpan.FromHours(12));
+        }
     }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
@@ -77,7 +84,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>The header "Scan now" starts the junk/disk scan; it does not belong on the Security tab.</summary>
-    public bool ShowDiskScanButton => CurrentViewModel is not SecurityViewModel;
+    public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel);
 
     public bool IsDemo
     {
@@ -109,6 +116,7 @@ public sealed class MainViewModel : ObservableObject
     private ReportViewModel ReportVM { get; set; } = null!;
     private SettingsViewModel SettingsVM { get; set; } = null!;
     private SecurityViewModel SecurityVM { get; set; } = null!;
+    private LinkGuardViewModel LinkGuardVM { get; set; } = null!;
 
     public void NavigateFresh(string key)
     {
@@ -171,6 +179,9 @@ public sealed class MainViewModel : ObservableObject
                 break;
             case "security":
                 ShowScreen("Security");
+                break;
+            case "linkguard":
+                ShowScreen("LinkGuard");
                 break;
             default:
                 ShowScreen("Dashboard");
@@ -321,6 +332,8 @@ public sealed class MainViewModel : ObservableObject
         {
             SecurityVM = new SecurityViewModel(_securityScanService, _threatRemover);
         }
+
+        LinkGuardVM = new LinkGuardViewModel(_settingsService, _settings);
     }
 
     private void ShowScreen(string key)
@@ -328,6 +341,11 @@ public sealed class MainViewModel : ObservableObject
         if (key.Equals("Scan", StringComparison.OrdinalIgnoreCase))
         {
             ScanVM.ResetDisplay();
+        }
+        else if (key.Equals("LinkGuard", StringComparison.OrdinalIgnoreCase))
+        {
+            // The user may have just changed the default browser in Windows Settings.
+            LinkGuardVM.Refresh();
         }
 
         _currentKey = key;
@@ -341,6 +359,7 @@ public sealed class MainViewModel : ObservableObject
             "Details" => DetailVM,
             "Execution" => ExecVM,
             "Security" => SecurityVM,
+            "LinkGuard" => LinkGuardVM,
             _ => DashboardVM
         };
 

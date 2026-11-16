@@ -26,6 +26,48 @@ public partial class App : Application
         LocalizationService.SetLanguage(settings.Language);
         ThemeService.Apply(ThemeService.Parse(settings.Theme));
 
+        // Run by the uninstaller: drop the per-user browser registration.
+        if (e.Args.Any(argument => argument.Equals("--unregister-link-guard", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                HezbClean.Core.LinkGuard.BrowserIntegration.Unregister();
+            }
+            catch
+            {
+                // nothing registered or registry locked: uninstall continues
+            }
+
+            Shutdown();
+            return;
+        }
+
+        // Started by Windows as the user's browser: check the link, no main window.
+        var openUrlIndex = Array.FindIndex(e.Args, argument =>
+            argument.Equals(HezbClean.Core.LinkGuard.BrowserIntegration.OpenUrlArgument, StringComparison.OrdinalIgnoreCase));
+        if (openUrlIndex >= 0)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var url = openUrlIndex + 1 < e.Args.Length ? e.Args[openUrlIndex + 1] : string.Empty;
+            LinkGuardRunner.Run(url, settings);
+            Shutdown();
+            return;
+        }
+
+        // Link Guard was enabled from an older build or another folder: point the
+        // Windows registration at this install (and its fast launcher).
+        try
+        {
+            if (Environment.ProcessPath is { } appExe)
+            {
+                HezbClean.Core.LinkGuard.BrowserIntegration.EnsureCurrent(appExe);
+            }
+        }
+        catch
+        {
+            // registry unavailable: protection keeps using the old command
+        }
+
         var viewModel = new MainViewModel(settingsService, settings);
         var window = new MainWindow { DataContext = viewModel };
 
