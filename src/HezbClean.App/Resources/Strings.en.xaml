@@ -180,14 +180,6 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Automatically run a quick scan of the selected drive.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Off</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Every {0} hours</sys:String>
-    <sys:String x:Key="Settings.AdminCleanup">Windows cleanup (admin)</sys:String>
-    <sys:String x:Key="Settings.AdminCleanupHint">Maximum time allowed for each system cleanup step.</sys:String>
-    <sys:String x:Key="Settings.AdminDismAnalyze">DISM analyze</sys:String>
-    <sys:String x:Key="Settings.AdminDismAnalyzeHint">Analyze the component store before cleaning.</sys:String>
-    <sys:String x:Key="Settings.AdminDismCleanup">DISM cleanup</sys:String>
-    <sys:String x:Key="Settings.AdminDismCleanupHint">Clean the component store (slow on older machines).</sys:String>
-    <sys:String x:Key="Settings.AdminDiskCleanup">Disk Cleanup</sys:String>
-    <sys:String x:Key="Settings.AdminDiskCleanupHint">Run cleanmgr for Windows Update items.</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Always dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Clean principle: nothing is deleted without confirmation.</sys:String>
     <sys:String x:Key="Settings.Save">Save settings</sys:String>
@@ -387,4 +379,19 @@
     <sys:String x:Key="Link.Reason.RiskyTld">Uses the {0} domain ending, popular with scam sites.</sys:String>
     <sys:String x:Key="Link.Reason.ManySubdomains">Has many sub-domains, a trick to push the real name out of view.</sys:String>
     <sys:String x:Key="Link.Reason.ManyHyphens">Website name full of hyphens, common in fake sites.</sys:String>
+
+    <sys:String x:Key="Exec.BannerRunning">Cleaning {0} · {1}</sys:String>
+    <sys:String x:Key="Exec.BannerDone">Cleaning finished · View result</sys:String>
+    <sys:String x:Key="Exec.SubRunning">{0} ({1}/{2})…</sys:String>
+    <sys:String x:Key="Exec.LogSubStart">  → {0}</sys:String>
+    <sys:String x:Key="Exec.LogSubDone">  ✓ {0}</sys:String>
+    <sys:String x:Key="Exec.LogSubFailed">  ✗ {0}: {1}</sys:String>
+    <sys:String x:Key="Admin.Op.PowerCfgHibernateOff">Turning hibernation off</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteWindowsLeftovers">Removing leftover Windows folders</sys:String>
+    <sys:String x:Key="Admin.Op.DiskCleanup">Windows Disk Cleanup</sys:String>
+    <sys:String x:Key="Admin.Op.DismAnalyze">DISM: analyzing the component store (a few minutes, no window)</sys:String>
+    <sys:String x:Key="Admin.Op.DismCleanup">DISM: cleaning the component store (can take several minutes, no window)</sys:String>
+    <sys:String x:Key="Admin.Op.DefenderListThreats">Reading Defender detections</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteThreatFiles">Deleting threat files</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteAutorunValues">Removing autostart entries</sys:String>
 </ResourceDictionary>

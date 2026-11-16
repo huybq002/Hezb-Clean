@@ -11,13 +11,11 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 {
     private readonly RuleCatalog _rules;
     private readonly IAdminActionRunner? _adminRunner;
-    private readonly AppSettings? _settings;
 
-    public RealCleanupExecutor(RuleCatalog rules, IAdminActionRunner? adminRunner = null, AppSettings? settings = null)
+    public RealCleanupExecutor(RuleCatalog rules, IAdminActionRunner? adminRunner = null)
     {
         _rules = rules;
         _adminRunner = adminRunner;
-        _settings = settings;
     }
 
     public Task<ExecutionReport> ExecuteAsync(
@@ -53,7 +51,22 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             steps[index] = steps[index] with { Status = StepStatus.Running };
             progress?.Report(new ExecutionProgress(index * 100d / plan.Actions.Count, action.Id, StepStatus.Running));
 
-            var outcome = await RunActionAsync(action, cancellationToken).ConfigureAwait(false);
+            // Multi-operation steps (Windows cleanup) report each operation as it
+            // starts and ends; the overall percent moves inside the step's share.
+            var stepIndex = index;
+            var subStepProgress = progress is null
+                ? null
+                : new InlineProgress<AdminOperationProgress>(sub =>
+                {
+                    var fraction = (sub.Index - 1 + (sub.Finished ? 1 : 0)) / (double)Math.Max(1, sub.Total);
+                    progress.Report(new ExecutionProgress(
+                        (stepIndex + fraction) * 100d / plan.Actions.Count,
+                        action.Id,
+                        StepStatus.Running,
+                        sub));
+                });
+
+            var outcome = await RunActionAsync(action, cancellationToken, subStepProgress).ConfigureAwait(false);
 
             freed += outcome.Freed;
             failed += outcome.ExtraFailures;
@@ -101,7 +114,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
     private static StepOutcome Done(long freed, string messageKey = "Exec.DoneMessage")
         => new(StepStatus.Done, messageKey, null, freed);
 
-    private Task<StepOutcome> RunActionAsync(CleanupAction action, CancellationToken cancellationToken)
+    private Task<StepOutcome> RunActionAsync(
+        CleanupAction action,
+        CancellationToken cancellationToken,
+        IProgress<AdminOperationProgress>? subSteps = null)
     {
         if (action.IsPreview)
         {
@@ -139,7 +155,7 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 
         if (rule.RequiresAdmin)
         {
-            return RunAdminCleanupAsync(rule, cancellationToken);
+            return RunAdminCleanupAsync(rule, cancellationToken, subSteps);
         }
 
         if (AnyProcessRunning(rule.ProcessGuards))
@@ -240,7 +256,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             : Fail("Exec.AdminFailedMessage", summary.Error ?? string.Empty);
     }
 
-    private async Task<StepOutcome> RunAdminCleanupAsync(ScanRule rule, CancellationToken cancellationToken)
+    private async Task<StepOutcome> RunAdminCleanupAsync(
+        ScanRule rule,
+        CancellationToken cancellationToken,
+        IProgress<AdminOperationProgress>? subSteps)
     {
         if (!rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) || _adminRunner is null)
         {
@@ -249,7 +268,7 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 
         var freeBefore = FreeBytesOnSystemDrive();
         var adminResult = await _adminRunner
-            .RunAsync(BuildWindowsAdminJob(), cancellationToken)
+            .RunAsync(BuildWindowsAdminJob(), cancellationToken, subSteps)
             .ConfigureAwait(false);
         var freeAfter = FreeBytesOnSystemDrive();
 
@@ -356,9 +375,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             {
                 new(AdminOperation.PowerCfgHibernateOff),
                 new(AdminOperation.DeleteWindowsLeftovers),
-                new(AdminOperation.DiskCleanup, TimeoutMinutes: _settings?.AdminDiskCleanupTimeoutMinutes),
-                new(AdminOperation.DismAnalyze, TimeoutMinutes: _settings?.AdminDismAnalyzeTimeoutMinutes),
-                new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: _settings?.AdminDismCleanupTimeoutMinutes)
+                // DISM and cleanmgr run until they finish; the user can cancel the job.
+                new(AdminOperation.DiskCleanup, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),
+                new(AdminOperation.DismAnalyze, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),
+                new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: AdminOperationRequest.NoTimeLimit)
             });
     }
 

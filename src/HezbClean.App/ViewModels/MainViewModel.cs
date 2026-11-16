@@ -37,7 +37,7 @@ public sealed class MainViewModel : ObservableObject
         _settings = settings;
         _scanService = new NativeScanService(RuleCatalog.Default, settings.Parallelism);
         var adminRunner = new ElevatedAdminRunner();
-        _executor = new RealCleanupExecutor(RuleCatalog.Default, adminRunner, settings);
+        _executor = new RealCleanupExecutor(RuleCatalog.Default, adminRunner);
         _securityScanService = new SecurityScanService(adminRunner);
         _threatRemover = new ThreatRemover(adminRunner);
         _scheduledTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
@@ -56,6 +56,7 @@ public sealed class MainViewModel : ObservableObject
         };
 
         ScanNowCommand = new RelayCommand(StartScan);
+        ShowCleaningCommand = new RelayCommand(() => ShowScreen("Execution"));
         SetLanguageCommand = new RelayCommand(parameter => SetLanguage(parameter as string));
 
         BuildViewModels();
@@ -79,7 +80,57 @@ public sealed class MainViewModel : ObservableObject
             if (SetProperty(ref _currentViewModel, value))
             {
                 OnPropertyChanged(nameof(ShowDiskScanButton));
+                OnPropertyChanged(nameof(ShowCleaningBanner));
             }
+        }
+    }
+
+    /// <summary>A cleaning run is in progress (possibly on another tab).</summary>
+    public bool IsCleaning => ExecVM?.IsRunning ?? false;
+
+    // A run finished while the user was on another tab and its result was not opened yet.
+    private bool _unseenCleaningResult;
+
+    /// <summary>
+    /// Shown on every tab except the cleaning screen itself: while a run is in progress,
+    /// and after it finished until the user opens its result.
+    /// </summary>
+    public bool ShowCleaningBanner => (IsCleaning || _unseenCleaningResult) && CurrentViewModel is not ExecutionViewModel;
+
+    public string CleaningText => ExecVM is null
+        ? string.Empty
+        : IsCleaning
+            ? string.Format(LocalizationService.T("Exec.BannerRunning"), ExecVM.OverallText, ExecVM.DurationText)
+            : LocalizationService.T("Exec.BannerDone");
+
+    private void SetUnseenResult(bool value)
+    {
+        if (_unseenCleaningResult == value)
+        {
+            return;
+        }
+
+        _unseenCleaningResult = value;
+        OnPropertyChanged(nameof(CleaningText));
+        OnPropertyChanged(nameof(ShowCleaningBanner));
+    }
+
+    public ICommand ShowCleaningCommand { get; }
+
+    private void OnExecutionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ExecutionViewModel.IsFinished) && ExecVM is { } execution)
+        {
+            // Finished while another tab is open: keep a way back to the result.
+            SetUnseenResult(execution.IsFinished && CurrentViewModel is not ExecutionViewModel);
+        }
+
+        if (e.PropertyName is nameof(ExecutionViewModel.IsRunning) or nameof(ExecutionViewModel.IsFinished)
+            or nameof(ExecutionViewModel.OverallText) or nameof(ExecutionViewModel.DurationText))
+        {
+            OnPropertyChanged(nameof(IsCleaning));
+            OnPropertyChanged(nameof(CleaningText));
+            OnPropertyChanged(nameof(ShowCleaningBanner));
         }
     }
 
@@ -157,6 +208,13 @@ public sealed class MainViewModel : ObservableObject
                 ShowScreen("Plan");
                 break;
             case "execution":
+                if (ExecVM.IsRunning || ExecVM.HasSteps)
+                {
+                    // Re-entering after a rebuild (language, settings): show the run, never start another.
+                    ShowScreen("Execution");
+                    break;
+                }
+
                 if (!ResultsVM.HasData)
                 {
                     ShowScreen("Results");
@@ -309,17 +367,34 @@ public sealed class MainViewModel : ObservableObject
         PlanVM = new CleanupPlanViewModel();
         PlanVM.ApplyRequested += plan =>
         {
-            ExecVM.Start(plan);
+            // Already cleaning: go back to that run instead of starting a second one.
+            if (!ExecVM.IsRunning)
+            {
+                ExecVM.Start(plan);
+            }
+
             ShowScreen("Execution");
         };
         PlanVM.CancelRequested += () => ShowScreen("Results");
 
-        ExecVM = new ExecutionViewModel(_executor);
-        ExecVM.Completed += report =>
+        // A cleaning run keeps going while the UI is rebuilt (language, settings): keep
+        // its ViewModel so the progress is not orphaned.
+        if (ExecVM is not { IsRunning: true })
         {
-            ReportVM.Load(report, IsDemo);
-            ShowScreen("Report");
-        };
+            if (ExecVM is not null)
+            {
+                ExecVM.PropertyChanged -= OnExecutionChanged;
+            }
+
+            _unseenCleaningResult = false;
+            ExecVM = new ExecutionViewModel(_executor);
+            ExecVM.Completed += report =>
+            {
+                ReportVM.Load(report, IsDemo);
+                ShowScreen("Report");
+            };
+            ExecVM.PropertyChanged += OnExecutionChanged;
+        }
 
         ReportVM = new ReportViewModel(_exporter);
         ReportVM.RescanRequested += StartScan;
@@ -346,6 +421,11 @@ public sealed class MainViewModel : ObservableObject
         {
             // The user may have just changed the default browser in Windows Settings.
             LinkGuardVM.Refresh();
+        }
+
+        if (key is "Execution" or "Report")
+        {
+            SetUnseenResult(false);
         }
 
         _currentKey = key;

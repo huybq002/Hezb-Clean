@@ -105,6 +105,16 @@
                         <TextBlock Text="{DynamicResource App.DemoBadge}" Foreground="{DynamicResource AmberBrush}"
                                    FontWeight="SemiBold" FontSize="11" />
                     </Border>
+                    <Button Command="{Binding ShowCleaningCommand}" Style="{StaticResource SecondaryButton}"
+                            Margin="0,0,12,0"
+                            Visibility="{Binding ShowCleaningBanner, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ProgressBar Style="{StaticResource SlimProgress}" IsIndeterminate="True" Width="34" Height="4"
+                                         Margin="0,0,10,0" VerticalAlignment="Center"
+                                         Visibility="{Binding IsCleaning, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding CleaningText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Content="{DynamicResource Dash.ScanNow}" Command="{Binding ScanNowCommand}"
                             Style="{StaticResource PrimaryButton}"
                             Visibility="{Binding ShowDiskScanButton, Converter={StaticResource BoolToVis}}" />

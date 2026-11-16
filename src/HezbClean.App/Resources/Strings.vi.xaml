@@ -180,14 +180,6 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Tự quét nhanh ổ đã chọn theo chu kỳ.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Tắt</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Mỗi {0} giờ</sys:String>
-    <sys:String x:Key="Settings.AdminCleanup">Dọn dẹp Windows (quyền admin)</sys:String>
-    <sys:String x:Key="Settings.AdminCleanupHint">Thời gian tối đa cho từng bước dọn dẹp hệ thống.</sys:String>
-    <sys:String x:Key="Settings.AdminDismAnalyze">DISM analyze</sys:String>
-    <sys:String x:Key="Settings.AdminDismAnalyzeHint">Phân tích component store trước khi dọn.</sys:String>
-    <sys:String x:Key="Settings.AdminDismCleanup">DISM cleanup</sys:String>
-    <sys:String x:Key="Settings.AdminDismCleanupHint">Dọn component store (có thể lâu trên máy cũ).</sys:String>
-    <sys:String x:Key="Settings.AdminDiskCleanup">Disk Cleanup</sys:String>
-    <sys:String x:Key="Settings.AdminDiskCleanupHint">Chạy cleanmgr cho các mục Windows Update.</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Luôn dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">Đây là nguyên tắc cố định của Hezb Clean: không xóa khi chưa xác nhận.</sys:String>
     <sys:String x:Key="Settings.Save">Lưu cài đặt</sys:String>
@@ -387,4 +379,19 @@
     <sys:String x:Key="Link.Reason.RiskyTld">Dùng đuôi tên miền {0}, hay gặp ở trang lừa đảo.</sys:String>
     <sys:String x:Key="Link.Reason.ManySubdomains">Có nhiều tên miền con, mánh để đẩy tên thật ra khỏi tầm nhìn.</sys:String>
     <sys:String x:Key="Link.Reason.ManyHyphens">Tên trang chứa nhiều dấu gạch ngang, hay gặp ở trang giả.</sys:String>
+
+    <sys:String x:Key="Exec.BannerRunning">Đang dọn dẹp {0} · {1}</sys:String>
+    <sys:String x:Key="Exec.BannerDone">Dọn dẹp xong · Xem kết quả</sys:String>
+    <sys:String x:Key="Exec.SubRunning">{0} ({1}/{2})…</sys:String>
+    <sys:String x:Key="Exec.LogSubStart">  → {0}</sys:String>
+    <sys:String x:Key="Exec.LogSubDone">  ✓ {0}</sys:String>
+    <sys:String x:Key="Exec.LogSubFailed">  ✗ {0}: {1}</sys:String>
+    <sys:String x:Key="Admin.Op.PowerCfgHibernateOff">Tắt chế độ ngủ đông</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteWindowsLeftovers">Xoá thư mục Windows còn sót</sys:String>
+    <sys:String x:Key="Admin.Op.DiskCleanup">Disk Cleanup của Windows</sys:String>
+    <sys:String x:Key="Admin.Op.DismAnalyze">DISM: phân tích kho thành phần (vài phút, không có cửa sổ)</sys:String>
+    <sys:String x:Key="Admin.Op.DismCleanup">DISM: dọn kho thành phần (có thể mất vài phút, không có cửa sổ)</sys:String>
+    <sys:String x:Key="Admin.Op.DefenderListThreats">Đọc kết quả phát hiện của Defender</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteThreatFiles">Xoá file mối đe doạ</sys:String>
+    <sys:String x:Key="Admin.Op.DeleteAutorunValues">Gỡ mục tự khởi động</sys:String>
 </ResourceDictionary>

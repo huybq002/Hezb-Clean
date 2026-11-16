@@ -71,10 +71,12 @@ public sealed record ExecutionStep(
     string? MessageKey,
     string? MessageText = null);
 
+/// <param name="SubStep">Set while a multi-operation step (Windows cleanup) reports one of its operations.</param>
 public sealed record ExecutionProgress(
     double Percent,
     string? CurrentActionId,
-    StepStatus Status);
+    StepStatus Status,
+    HezbClean.Core.Admin.AdminOperationProgress? SubStep = null);
 
 public sealed record ExecutionReport(
     long FreedBytes,
@@ -99,19 +101,4 @@ public sealed class AppSettings
     public int Parallelism { get; set; } = 4;
     public string RelocateRoot { get; set; } = HezbClean.Core.AppRoot.Moved;
     public int ScheduledScanHours { get; set; }
-
-    /// <summary>
-    /// Timeout (minutes) for the admin helper's DISM component-store analyze step.
-    /// </summary>
-    public int? AdminDismAnalyzeTimeoutMinutes { get; set; } = 15;
-
-    /// <summary>
-    /// Timeout (minutes) for the admin helper's DISM component cleanup step.
-    /// </summary>
-    public int? AdminDismCleanupTimeoutMinutes { get; set; } = 45;
-
-    /// <summary>
-    /// Timeout (minutes) for the admin helper's Disk Cleanup (cleanmgr) step.
-    /// </summary>
-    public int? AdminDiskCleanupTimeoutMinutes { get; set; } = 20;
 }

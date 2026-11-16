@@ -113,6 +113,44 @@ public static class ProcessTools
         }
     }
 
+    public enum WaitOutcome
+    {
+        Exited,
+        Cancelled,
+        TimedOut
+    }
+
+    /// <summary>
+    /// Waits for a process to finish. Polls for a cancel-signal file (the app's way to
+    /// stop an elevated helper it cannot terminate) and, only when a limit is given,
+    /// for a timeout. With no limit it waits as long as the process runs.
+    /// </summary>
+    public static WaitOutcome WaitForExitOrSignal(
+        Process process,
+        string? cancelFile,
+        TimeSpan? limit,
+        TimeSpan? pollInterval = null)
+    {
+        var poll = (int)(pollInterval ?? TimeSpan.FromMilliseconds(500)).TotalMilliseconds;
+        var waited = Stopwatch.StartNew();
+
+        // WaitForExit(int) does not wait for redirected output to close.
+        while (!process.WaitForExit(poll))
+        {
+            if (!string.IsNullOrEmpty(cancelFile) && System.IO.File.Exists(cancelFile))
+            {
+                return WaitOutcome.Cancelled;
+            }
+
+            if (limit is { } max && waited.Elapsed > max)
+            {
+                return WaitOutcome.TimedOut;
+            }
+        }
+
+        return WaitOutcome.Exited;
+    }
+
     public static void TryKill(Process process)
     {
         try

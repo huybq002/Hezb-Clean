@@ -1,3 +1,4 @@
+using HezbClean.Core;
 using HezbClean.Core.Admin;
 using HezbClean.Core.Cleanup;
 using HezbClean.Core.Models;
@@ -69,45 +70,226 @@ public sealed class AdminTests
             _handler = handler;
         }
 
-        public Task<AdminJobResult> RunAsync(AdminJob job, CancellationToken cancellationToken)
-            => Task.FromResult(_handler(job));
+        public Task<AdminJobResult> RunAsync(
+            AdminJob job,
+            CancellationToken cancellationToken,
+            IProgress<AdminOperationProgress>? progress = null)
+        {
+            var result = _handler(job);
+            if (progress is not null)
+            {
+                for (var index = 0; index < job.Operations.Count; index++)
+                {
+                    var operation = job.Operations[index].Operation;
+                    progress.Report(new AdminOperationProgress(operation, index + 1, job.Operations.Count, false, false, null));
+                    progress.Report(new AdminOperationProgress(operation, index + 1, job.Operations.Count, true, true, "ok"));
+                }
+            }
+
+            return Task.FromResult(result);
+        }
     }
 
     [Fact]
-    public async Task Executor_AppliesConfiguredAdminTimeouts()
+    public void ProgressFile_LinesRoundTrip_AndRejectGarbage()
+    {
+        var start = AdminProgressFile.ParseLine(AdminProgressFile.StartLine(2, 5, AdminOperation.DismCleanup));
+        Assert.Equal(new AdminOperationProgress(AdminOperation.DismCleanup, 2, 5, false, false, null), start);
+
+        var ok = AdminProgressFile.ParseLine(AdminProgressFile.EndLine(2, 5, AdminOperation.DismCleanup, true, "ok"));
+        Assert.Equal(new AdminOperationProgress(AdminOperation.DismCleanup, 2, 5, true, true, "ok"), ok);
+
+        // '|' and newlines in a message must not break the line format.
+        var fail = AdminProgressFile.ParseLine(
+            AdminProgressFile.EndLine(3, 5, AdminOperation.DiskCleanup, false, "timeout|after\r\n5 minutes"));
+        Assert.NotNull(fail);
+        Assert.False(fail!.Success);
+        Assert.Equal("timeout/after  5 minutes", fail.Message);
+
+        Assert.Null(AdminProgressFile.ParseLine("start|0|5|DismCleanup"));
+        Assert.Null(AdminProgressFile.ParseLine("start|6|5|DismCleanup"));
+        Assert.Null(AdminProgressFile.ParseLine("start|1|5|NotAnOperation"));
+        Assert.Null(AdminProgressFile.ParseLine("end|1|5|DismCleanup|maybe|x"));
+        Assert.Null(AdminProgressFile.ParseLine("garbage"));
+        Assert.Equal(@"C:\jobs\win-1.progress", AdminProgressFile.PathFor(@"C:\jobs\win-1.job.json"));
+    }
+
+    [Fact]
+    public void ProgressFile_ReadsCompleteLinesOnly_WhileHelperIsWriting()
+    {
+        var folder = Path.Combine(@"H:\Projects\HezbClean\.test-temp", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, "job.progress");
+            Assert.Empty(AdminProgressFile.ReadCompleteLines(path));
+
+            AdminProgressFile.Append(path, AdminProgressFile.StartLine(1, 2, AdminOperation.PowerCfgHibernateOff));
+            File.AppendAllText(path, "end|1|2|PowerCfgHibernateOff|ok|half writ"); // no newline yet
+
+            var lines = AdminProgressFile.ReadCompleteLines(path);
+            Assert.Single(lines);
+            Assert.StartsWith("start|1|2", lines[0]);
+
+            File.AppendAllText(path, "ten" + Environment.NewLine);
+            Assert.Equal(2, AdminProgressFile.ReadCompleteLines(path).Count);
+
+            // A reader holding the file open must not block the helper's appends.
+            using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                AdminProgressFile.Append(path, AdminProgressFile.StartLine(2, 2, AdminOperation.DismCleanup));
+            }
+
+            Assert.Equal(3, AdminProgressFile.ReadCompleteLines(path).Count);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task Executor_ReportsEachAdminOperation_AndMovesOverallPercentInsideTheStep()
+    {
+        var runner = new FakeAdminRunner(job => new AdminJobResult(
+            job.JobId,
+            true,
+            job.Operations.Select(request => new AdminOperationResult(request.Operation, true, "ok", string.Empty)).ToList(),
+            "ok"));
+
+        var windows = new CleanupAction(
+            "windows", "windows", "Act.Windows.Title", "Act.Windows.Detail",
+            123, SafetyLevel.Caution, true, "admin", Array.Empty<string>(), false);
+        var preview = new CleanupAction(
+            "temp", "temp", "Act.Temp.Title", "Act.Temp.Detail",
+            1, SafetyLevel.Safe, false, "delete", Array.Empty<string>(), true);
+
+        var updates = new List<ExecutionProgress>();
+        await new RealCleanupExecutor(RuleCatalog.Default, runner)
+            .ExecuteAsync(
+                new CleanupPlan(new[] { preview, windows }),
+                new InlineProgress<ExecutionProgress>(update => { lock (updates) { updates.Add(update); } }),
+                CancellationToken.None);
+
+        var sub = updates.Where(update => update.SubStep is not null).ToList();
+        Assert.Equal(10, sub.Count); // 5 operations x (start, end)
+        Assert.All(sub, update => Assert.Equal("windows", update.CurrentActionId));
+        Assert.All(sub, update => Assert.Equal(StepStatus.Running, update.Status));
+        Assert.False(sub[0].SubStep!.Finished);
+        Assert.True(sub[1].SubStep!.Finished);
+
+        // The windows step is the 2nd of 2: its share is 50..100%. Percent must advance inside it, never go back.
+        Assert.All(sub, update => Assert.InRange(update.Percent, 50d, 100d));
+        Assert.Equal(sub.Select(update => update.Percent).OrderBy(percent => percent), sub.Select(update => update.Percent));
+        Assert.True(sub[^1].Percent >= 99.9);
+        Assert.True(sub[0].Percent < sub[^1].Percent);
+    }
+
+    [Fact]
+    public async Task Executor_WindowsJob_RunsDismAndCleanmgrUntilTheyFinish()
     {
         AdminJob? captured = null;
         var runner = new FakeAdminRunner(job =>
         {
             captured = job;
-            return new AdminJobResult(
-                job.JobId,
-                true,
-                job.Operations.Select(request => new AdminOperationResult(request.Operation, true, "ok", string.Empty)).ToList(),
-                "ok");
+            return new AdminJobResult(job.JobId, true, Array.Empty<AdminOperationResult>(), "ok");
         });
-
-        var settings = new AppSettings
-        {
-            AdminDiskCleanupTimeoutMinutes = 33,
-            AdminDismAnalyzeTimeoutMinutes = 12,
-            AdminDismCleanupTimeoutMinutes = 99
-        };
 
         var action = new CleanupAction(
             "windows", "windows", "Act.Windows.Title", "Act.Windows.Detail",
             123, SafetyLevel.Caution, true, "admin", Array.Empty<string>(), false);
 
-        await new RealCleanupExecutor(RuleCatalog.Default, runner, settings)
+        await new RealCleanupExecutor(RuleCatalog.Default, runner)
             .ExecuteAsync(new CleanupPlan(new[] { action }), null, CancellationToken.None);
 
         Assert.NotNull(captured);
-        var diskCleanup = captured!.Operations.First(o => o.Operation == AdminOperation.DiskCleanup);
-        var dismAnalyze = captured.Operations.First(o => o.Operation == AdminOperation.DismAnalyze);
-        var dismCleanup = captured.Operations.First(o => o.Operation == AdminOperation.DismCleanup);
-        Assert.Equal(33, diskCleanup.TimeoutMinutes);
-        Assert.Equal(12, dismAnalyze.TimeoutMinutes);
-        Assert.Equal(99, dismCleanup.TimeoutMinutes);
+        foreach (var operation in new[] { AdminOperation.DiskCleanup, AdminOperation.DismAnalyze, AdminOperation.DismCleanup })
+        {
+            // No time limit: a timer must never kill DISM halfway through a component cleanup.
+            Assert.Equal(
+                AdminOperationRequest.NoTimeLimit,
+                captured!.Operations.Single(request => request.Operation == operation).TimeoutMinutes);
+        }
+
+        Assert.True(captured!.Operations.Single(request => request.Operation == AdminOperation.DismCleanup).ResetBase);
+    }
+
+    private static System.Diagnostics.Process StartLongProcess(int seconds)
+        => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", $"-n {seconds} 127.0.0.1")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true
+        })!;
+
+    [Fact]
+    public async Task WaitForExitOrSignal_StopsWhenTheCancelFileAppears_WithoutAnyTimeLimit()
+    {
+        var folder = Path.Combine(@"H:\Projects\HezbClean\.test-temp", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var cancelFile = Path.Combine(folder, "job.cancel");
+        using var process = StartLongProcess(30);
+        try
+        {
+            var signal = Task.Run(async () =>
+            {
+                await Task.Delay(1200);
+                File.WriteAllText(cancelFile, string.Empty);
+            });
+
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var outcome = ProcessTools.WaitForExitOrSignal(process, cancelFile, limit: null, pollInterval: TimeSpan.FromMilliseconds(100));
+            await signal;
+
+            Assert.Equal(ProcessTools.WaitOutcome.Cancelled, outcome);
+            Assert.InRange(started.ElapsedMilliseconds, 1000, 4000); // reacted to the file, did not wait the full 30 s
+            Assert.False(process.HasExited); // the caller decides how to stop it
+
+            ProcessTools.TryKill(process);
+            Assert.True(process.WaitForExit(5000));
+        }
+        finally
+        {
+            ProcessTools.TryKill(process);
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void WaitForExitOrSignal_NoLimitMeansTheProcessIsNeverTimedOut()
+    {
+        using var process = StartLongProcess(3);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+
+        // A process that takes longer than a 1 s "limit" would have been killed; without one it finishes.
+        var outcome = ProcessTools.WaitForExitOrSignal(process, cancelFile: null, limit: null, pollInterval: TimeSpan.FromMilliseconds(100));
+
+        Assert.Equal(ProcessTools.WaitOutcome.Exited, outcome);
+        Assert.True(started.ElapsedMilliseconds >= 1500);
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    [Fact]
+    public void WaitForExitOrSignal_ReportsATimeoutOnlyWhenALimitWasGiven()
+    {
+        using var process = StartLongProcess(30);
+        try
+        {
+            var outcome = ProcessTools.WaitForExitOrSignal(
+                process, cancelFile: null, limit: TimeSpan.FromMilliseconds(600), pollInterval: TimeSpan.FromMilliseconds(100));
+            Assert.Equal(ProcessTools.WaitOutcome.TimedOut, outcome);
+        }
+        finally
+        {
+            ProcessTools.TryKill(process);
+        }
+    }
+
+    [Fact]
+    public void CancelFile_LivesNextToTheJob()
+    {
+        Assert.Equal(@"C:\jobs\win-1.cancel", AdminProgressFile.CancelPathFor(@"C:\jobs\win-1.job.json"));
+        Assert.NotEqual(AdminProgressFile.PathFor(@"C:\jobs\win-1.job.json"), AdminProgressFile.CancelPathFor(@"C:\jobs\win-1.job.json"));
     }
 
     [Fact]

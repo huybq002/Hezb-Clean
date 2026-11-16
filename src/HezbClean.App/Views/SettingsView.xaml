@@ -89,63 +89,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Admin cleanup timeouts -->
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource Settings.AdminCleanup}" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="{DynamicResource Settings.AdminCleanupHint}" Style="{StaticResource Tiny}"
-                               Margin="0,3,0,0" />
-
-                    <Grid Margin="0,16,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDismAnalyze}" Style="{StaticResource FieldLabel}" />
-                            <TextBlock Text="{DynamicResource Settings.AdminDismAnalyzeHint}" Style="{StaticResource Tiny}"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding AdminDismAnalyzeTimeoutMinutes, StringFormat={}{0} min}"
-                                   Style="{StaticResource FieldValue}" />
-                    </Grid>
-                    <Slider Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
-                            Value="{Binding AdminDismAnalyzeTimeoutMinutes}" Margin="0,6,0,0" />
-
-                    <Grid Margin="0,16,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDismCleanup}" Style="{StaticResource FieldLabel}" />
-                            <TextBlock Text="{DynamicResource Settings.AdminDismCleanupHint}" Style="{StaticResource Tiny}"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding AdminDismCleanupTimeoutMinutes, StringFormat={}{0} min}"
-                                   Style="{StaticResource FieldValue}" />
-                    </Grid>
-                    <Slider Minimum="5" Maximum="480" TickFrequency="5" IsSnapToTickEnabled="True"
-                            Value="{Binding AdminDismCleanupTimeoutMinutes}" Margin="0,6,0,0" />
-
-                    <Grid Margin="0,16,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Settings.AdminDiskCleanup}" Style="{StaticResource FieldLabel}" />
-                            <TextBlock Text="{DynamicResource Settings.AdminDiskCleanupHint}" Style="{StaticResource Tiny}"
-                                       Margin="0,3,0,0" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding AdminDiskCleanupTimeoutMinutes, StringFormat={}{0} min}"
-                                   Style="{StaticResource FieldValue}" />
-                    </Grid>
-                    <Slider Minimum="5" Maximum="240" TickFrequency="5" IsSnapToTickEnabled="True"
-                            Value="{Binding AdminDiskCleanupTimeoutMinutes}" Margin="0,6,0,0" />
-                </StackPanel>
-            </Border>
-
             <Border Style="{StaticResource WarningCallout}" Margin="0,14,0,0" Padding="16">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" Style="{StaticResource IconGlyph}" FontSize="18"

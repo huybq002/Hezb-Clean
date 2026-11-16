@@ -39,6 +39,9 @@ if (!jobPath.StartsWith(expectedRoot, StringComparison.OrdinalIgnoreCase) ||
 }
 
 var resultPath = jobPath[..^".job.json".Length] + ".result.json";
+var progressPath = AdminProgressFile.PathFor(jobPath);
+var cancelPath = AdminProgressFile.CancelPathFor(jobPath);
+JobContext.CancelPath = cancelPath;
 
 if (!IsElevated())
 {
@@ -71,10 +74,25 @@ var results = new List<AdminOperationResult>();
 
 try
 {
-    foreach (var request in job!.Operations)
+    var total = job!.Operations.Count;
+    for (var operationIndex = 0; operationIndex < total; operationIndex++)
     {
+        var request = job.Operations[operationIndex];
+
+        // The app asked to cancel (it cannot terminate this elevated process itself).
+        if (File.Exists(cancelPath))
+        {
+            log.AppendLine($"cancelled before {request.Operation}");
+            results.Add(new AdminOperationResult(request.Operation, false, "cancelled", string.Empty));
+            break;
+        }
+
         log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {request.Operation}");
+        AdminProgressFile.Append(progressPath, AdminProgressFile.StartLine(operationIndex + 1, total, request.Operation));
         var operationResult = RunOperation(request, log);
+        AdminProgressFile.Append(
+            progressPath,
+            AdminProgressFile.EndLine(operationIndex + 1, total, request.Operation, operationResult.Success, operationResult.Message));
         results.Add(operationResult);
         log.AppendLine(operationResult.Success ? "  => ok" : "  => " + operationResult.Message);
 
@@ -186,19 +204,24 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderrTask = process.StandardError.ReadToEndAsync();
 
-        var timeout = TimeSpan.FromMinutes(Math.Max(1, timeoutMinutes));
+        // Wait until the process finishes, checking the app's cancel signal twice a
+        // second. A limit (timeoutMinutes > 0) is only a safety net the job asked for;
+        // 0 means run to completion.
+        var limit = timeoutMinutes > 0 ? TimeSpan.FromMinutes(timeoutMinutes) : (TimeSpan?)null;
         var timedOut = false;
+        var cancelled = false;
         try
         {
-            process.WaitForExitAsync().Wait(timeout);
-            timedOut = !process.HasExited;
+            var outcome = ProcessTools.WaitForExitOrSignal(process, JobContext.CancelPath, limit);
+            timedOut = outcome == ProcessTools.WaitOutcome.TimedOut;
+            cancelled = outcome == ProcessTools.WaitOutcome.Cancelled;
         }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
             log.AppendLine($"process wait failed: {exception.Message}");
         }
 
-        if (timedOut)
+        if (timedOut || cancelled)
         {
             try
             {
@@ -222,6 +245,12 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         var drainTimeout = TimeSpan.FromSeconds(15);
         AppendDrainedOutput(output, log, "stdout", stdoutTask, drainDeadline, drainTimeout);
         AppendDrainedOutput(output, log, "stderr", stderrTask, drainDeadline, drainTimeout);
+
+        if (cancelled)
+        {
+            log.AppendLine($"{fileName} was cancelled by the app and terminated");
+            return new AdminOperationResult(operation, false, "cancelled", output.ToString());
+        }
 
         if (timedOut)
         {
@@ -449,4 +478,10 @@ static AdminOperationResult DeleteAutorunValues(IReadOnlyList<string> values, St
         failed == 0,
         $"deleted={values.Count - failed} failed={failed}",
         output.ToString());
+}
+
+internal static class JobContext
+{
+    /// <summary>The running job's cancel-signal file (see AdminProgressFile.CancelPathFor).</summary>
+    public static string CancelPath { get; set; } = string.Empty;
 }

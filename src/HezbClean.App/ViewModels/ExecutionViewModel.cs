@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Input;
 using System.Windows.Threading;
 using HezbClean.App.Infrastructure;
+using HezbClean.Core.Admin;
 using HezbClean.Core.Interfaces;
 using HezbClean.Core.Models;
 
@@ -173,8 +174,17 @@ public sealed class ExecutionViewModel : ObservableObject
     public ICommand CancelCommand { get; }
     public ICommand ViewReportCommand { get; }
 
+    /// <summary>True once a run was started (running or finished): there is something to show.</summary>
+    public bool HasSteps => Steps.Count > 0;
+
     public void Start(CleanupPlan plan)
     {
+        // A second run would start in parallel with the first and orphan its progress.
+        if (IsRunning)
+        {
+            return;
+        }
+
         Steps.Clear();
         _report = null;
         _log.Clear();
@@ -214,6 +224,11 @@ public sealed class ExecutionViewModel : ObservableObject
             var previous = row.Status;
             row.Status = p.Status;
 
+            if (p.SubStep is { } subStep)
+            {
+                ReportSubStep(row, subStep);
+            }
+
             if (p.Status == StepStatus.Running && previous != StepStatus.Running)
             {
                 AppendLog(string.Format(LocalizationService.T("Exec.LogRunning"), row.Title));
@@ -221,11 +236,13 @@ public sealed class ExecutionViewModel : ObservableObject
             else if (p.Status == StepStatus.Done && previous != StepStatus.Done)
             {
                 AppendLog(string.Format(LocalizationService.T("Exec.LogDone"), row.Title));
+                row.MessageText = null;
                 row.MessageKey = "Exec.DoneMessage";
             }
             else if (p.Status == StepStatus.Skipped && previous != StepStatus.Skipped)
             {
                 AppendLog(string.Format(LocalizationService.T("Exec.LogSkipped"), row.Title));
+                row.MessageText = null;
                 row.MessageKey = "Exec.SkipLockedMessage";
             }
         });
@@ -259,6 +276,26 @@ public sealed class ExecutionViewModel : ObservableObject
     private void Cancel()
     {
         _cts?.Cancel();
+    }
+
+    /// <summary>
+    /// One operation of a multi-operation step (Windows cleanup) started or ended.
+    /// Shown under the step and in the log, so a long hidden operation such as
+    /// DISM never looks like a hang.
+    /// </summary>
+    private void ReportSubStep(ExecutionStepRowViewModel row, AdminOperationProgress subStep)
+    {
+        var name = LocalizationService.T($"Admin.Op.{subStep.Operation}");
+        if (!subStep.Finished)
+        {
+            row.MessageText = string.Format(LocalizationService.T("Exec.SubRunning"), name, subStep.Index, subStep.Total);
+            AppendLog(string.Format(LocalizationService.T("Exec.LogSubStart"), name));
+            return;
+        }
+
+        AppendLog(subStep.Success
+            ? string.Format(LocalizationService.T("Exec.LogSubDone"), name)
+            : string.Format(LocalizationService.T("Exec.LogSubFailed"), name, subStep.Message));
     }
 
     private void SyncSteps(ExecutionReport report)

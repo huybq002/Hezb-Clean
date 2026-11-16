@@ -18,9 +18,6 @@ public sealed class SettingsViewModel : ObservableObject
     private ThemeMode _theme;
     private double _parallelism;
     private int _scheduledScanHours;
-    private int _adminDismAnalyzeTimeoutMinutes;
-    private int _adminDismCleanupTimeoutMinutes;
-    private int _adminDiskCleanupTimeoutMinutes;
     private string _savedMessage = string.Empty;
 
     public SettingsViewModel(SettingsService settingsService, AppSettings settings, Action<AppSettings>? onSaved)
@@ -33,9 +30,6 @@ public sealed class SettingsViewModel : ObservableObject
         _theme = ThemeService.Parse(settings.Theme);
         _parallelism = Math.Clamp(settings.Parallelism, 1, 8);
         _scheduledScanHours = Math.Clamp(settings.ScheduledScanHours, 0, 24);
-        _adminDismAnalyzeTimeoutMinutes = Math.Clamp(settings.AdminDismAnalyzeTimeoutMinutes ?? 15, 1, 240);
-        _adminDismCleanupTimeoutMinutes = Math.Clamp(settings.AdminDismCleanupTimeoutMinutes ?? 45, 1, 480);
-        _adminDiskCleanupTimeoutMinutes = Math.Clamp(settings.AdminDiskCleanupTimeoutMinutes ?? 20, 1, 240);
 
         ScheduledOptions = new[] { 0, 1, 4, 8, 12, 24 }
             .Select(hours => new ScheduleOptionViewModel(
@@ -104,24 +98,6 @@ public sealed class SettingsViewModel : ObservableObject
         set => SetProperty(ref _scheduledScanHours, Math.Clamp(value, 0, 24));
     }
 
-    public int AdminDismAnalyzeTimeoutMinutes
-    {
-        get => _adminDismAnalyzeTimeoutMinutes;
-        set => SetProperty(ref _adminDismAnalyzeTimeoutMinutes, Math.Clamp(value, 1, 240));
-    }
-
-    public int AdminDismCleanupTimeoutMinutes
-    {
-        get => _adminDismCleanupTimeoutMinutes;
-        set => SetProperty(ref _adminDismCleanupTimeoutMinutes, Math.Clamp(value, 1, 480));
-    }
-
-    public int AdminDiskCleanupTimeoutMinutes
-    {
-        get => _adminDiskCleanupTimeoutMinutes;
-        set => SetProperty(ref _adminDiskCleanupTimeoutMinutes, Math.Clamp(value, 1, 240));
-    }
-
     public string SavedMessage
     {
         get => _savedMessage;
@@ -165,9 +141,6 @@ public sealed class SettingsViewModel : ObservableObject
         _settings.Theme = Theme.ToString();
         _settings.Parallelism = (int)Math.Round(Parallelism);
         _settings.ScheduledScanHours = ScheduledScanHours;
-        _settings.AdminDismAnalyzeTimeoutMinutes = AdminDismAnalyzeTimeoutMinutes;
-        _settings.AdminDismCleanupTimeoutMinutes = AdminDismCleanupTimeoutMinutes;
-        _settings.AdminDiskCleanupTimeoutMinutes = AdminDiskCleanupTimeoutMinutes;
 
         _settingsService.Save(_settings);
         SavedMessage = LocalizationService.T("Settings.Saved");
