@@ -72,3 +72,62 @@ Filename: "{app}\{#AppExe}"; Parameters: "--unregister-link-guard"; Flags: runhi
 
 ; User data (%LOCALAPPDATA%\HezbClean: settings, logs, reports, moved folders)
 ; is intentionally kept on uninstall: it may hold folders the user relocated.
+
+[Code]
+// The app, its hidden admin helper (runs DISM during a Windows cleanup) and the link
+// launcher all load the runtime DLLs from the install folder. Windows then refuses to
+// replace them ("DeleteFile failed; code 5"), and the Restart Manager cannot close the
+// windowless elevated helper. Find anything running from the install folder and stop it
+// (with its child processes, e.g. DISM) before files are replaced.
+
+function InstallFolderProcessFilter: String;
+begin
+  Result := 'Get-Process | Where-Object { $_.Path -like ''' + ExpandConstant('{app}') + '\*'' }';
+end;
+
+function HezbCleanIsRunning: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(
+    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "if (@(' + InstallFolderProcessFilter + ').Count -gt 0) { exit 0 } else { exit 1 }"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+
+  if not DirExists(ExpandConstant('{app}')) then
+    Exit;
+
+  if not HezbCleanIsRunning then
+    Exit;
+
+  if not WizardSilent then
+  begin
+    if MsgBox(
+      'Hezb Clean is running (it may be in the middle of a cleanup).' + #13#10 + #13#10 +
+      'Setup has to close it to update the files. A cleanup in progress will be stopped.' + #13#10 + #13#10 +
+      'Close it and continue?',
+      mbConfirmation, MB_YESNO) = IDNO then
+    begin
+      Result := 'Close Hezb Clean (and wait for any cleanup to finish), then run Setup again.';
+      Exit;
+    end;
+  end;
+
+  Exec(
+    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "' + InstallFolderProcessFilter + ' | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  // Give Windows a moment to release the file handles.
+  Sleep(1500);
+
+  if HezbCleanIsRunning then
+    Result := 'Hezb Clean could not be closed. Close it from Task Manager (HezbClean.App, HezbClean.Elevated), then run Setup again.';
+end;
