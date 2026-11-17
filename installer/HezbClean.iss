@@ -70,10 +70,69 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; a browser that no longer exists.
 Filename: "{app}\{#AppExe}"; Parameters: "--unregister-link-guard"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterLinkGuard"
 
-; User data (%LOCALAPPDATA%\HezbClean: settings, logs, reports, moved folders)
-; is intentionally kept on uninstall: it may hold folders the user relocated.
+; User data (%LOCALAPPDATA%\HezbClean) is removed in [Code] (CurUninstallStepChanged).
+; The "moved" folder holds files the user relocated with the app, so it is only
+; deleted when the user agrees.
 
 [Code]
+function DirHasEntries(const Dir: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(Dir + '\*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          Result := True;
+          Exit;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Root, Moved: String;
+  KeepMoved: Boolean;
+begin
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+
+  Root := ExpandConstant('{localappdata}\HezbClean');
+  if not DirExists(Root) then
+    Exit;
+
+  Moved := Root + '\moved';
+  KeepMoved := False;
+  if DirHasEntries(Moved) then
+  begin
+    // Silent uninstall never deletes files the user relocated.
+    KeepMoved := UninstallSilent or
+      (MsgBox(
+        'Hezb Clean also stores folders you moved with the app in:' + #13#10 + Moved + #13#10 + #13#10 +
+        'Delete them too? Choose No to keep these files.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO);
+  end;
+
+  if KeepMoved then
+  begin
+    DelTree(Root + '\data', True, True, True);
+    DelTree(Root + '\logs', True, True, True);
+    DelTree(Root + '\temp', True, True, True);
+    DelTree(Root + '\reports', True, True, True);
+    DelTree(Root + '\jobs', True, True, True);
+    RemoveDir(Root);
+  end
+  else
+    DelTree(Root, True, True, True);
+end;
+
 // The app, its hidden admin helper (runs DISM during a Windows cleanup) and the link
 // launcher all load the runtime DLLs from the install folder. Windows then refuses to
 // replace them ("DeleteFile failed; code 5"), and the Restart Manager cannot close the
