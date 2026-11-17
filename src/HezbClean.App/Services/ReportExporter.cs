@@ -53,7 +53,7 @@ public sealed class ReportExporter
             $"<tr><td>{WebUtility.HtmlEncode(s.TitleKey)}</td><td>{s.Bytes / 1024d / 1024d / 1024d:0.00} GB</td><td>{s.Status}</td></tr>"));
 
         var html = $@"<!doctype html>
-<html><head><meta charset=""utf-8""><title>Hezb Clean report</title>
+<html><head><meta charset=""utf-8""><title>Hezb Cleaner report</title>
 <style>
 body{{font-family:Segoe UI,Arial,sans-serif;background:#f4f7fb;color:#0f172a;padding:32px}}
 .card{{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;max-width:760px;margin:auto}}
@@ -64,7 +64,7 @@ th,td{{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;font-size:14
 th{{color:#64748b;font-weight:600}}
 </style></head>
 <body><div class=""card"">
-<h1>Hezb Clean</h1>
+<h1>Hezb Cleaner</h1>
 <div>Thời gian: {DateTimeOffset.Now:yyyy-MM-dd HH:mm}</div>
 <div class=""big"">{report.FreedBytes / 1024d / 1024d / 1024d:0.0} GB</div>
 <div>Đã hoàn tất {report.ActionsDone} mục, bỏ qua {report.ActionsSkipped}, lỗi {report.ActionsFailed}.</div>

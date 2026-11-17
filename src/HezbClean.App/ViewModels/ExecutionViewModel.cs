@@ -94,6 +94,7 @@ public sealed class ExecutionViewModel : ObservableObject
     private string _durationText = "00:00";
     private string _logText = string.Empty;
     private ExecutionReport? _report;
+    private bool _isStopping;
 
     public ExecutionViewModel(ICleanupExecutor executor)
     {
@@ -131,6 +132,13 @@ public sealed class ExecutionViewModel : ObservableObject
                 (ViewReportCommand as RelayCommand)?.RaiseCanExecuteChanged();
             }
         }
+    }
+
+    /// <summary>The user asked to stop; the run is winding down.</summary>
+    public bool IsStopping
+    {
+        get => _isStopping;
+        private set => SetProperty(ref _isStopping, value);
     }
 
     public bool IsFinished
@@ -191,6 +199,7 @@ public sealed class ExecutionViewModel : ObservableObject
         LogText = string.Empty;
         Overall = 0;
         IsFinished = false;
+        IsStopping = false;
         IsRunning = true;
         _stopwatch.Restart();
         _timer.Start();
@@ -273,8 +282,17 @@ public sealed class ExecutionViewModel : ObservableObject
         }
     }
 
-    private void Cancel()
+    private void Cancel() => RequestStop();
+
+    /// <summary>Stops the run: the executor cancels its steps and the admin helper's child processes.</summary>
+    public void RequestStop()
     {
+        if (!IsRunning)
+        {
+            return;
+        }
+
+        IsStopping = true;
         _cts?.Cancel();
     }
 

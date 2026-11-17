@@ -1,4 +1,4 @@
-; Inno Setup script for Hezb Clean.
+; Inno Setup script for Hezb Cleaner.
 ; Build with installer\build-installer.ps1, which publishes the app first and
 ; passes AppVersion / PublishDir / OutputDir on the ISCC command line.
 
@@ -12,7 +12,7 @@
   #define OutputDir "..\release\installer"
 #endif
 
-#define AppName "Hezb Clean"
+#define AppName "Hezb Cleaner"
 #define AppExe "HezbClean.App.exe"
 #define AppPublisher "Hezb"
 
@@ -115,7 +115,7 @@ begin
     // Silent uninstall never deletes files the user relocated.
     KeepMoved := UninstallSilent or
       (MsgBox(
-        'Hezb Clean also stores folders you moved with the app in:' + #13#10 + Moved + #13#10 + #13#10 +
+        'Hezb Cleaner also stores folders you moved with the app in:' + #13#10 + Moved + #13#10 + #13#10 +
         'Delete them too? Choose No to keep these files.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO);
   end;
@@ -169,12 +169,12 @@ begin
   if not WizardSilent then
   begin
     if MsgBox(
-      'Hezb Clean is running (it may be in the middle of a cleanup).' + #13#10 + #13#10 +
+      'Hezb Cleaner is running (it may be in the middle of a cleanup).' + #13#10 + #13#10 +
       'Setup has to close it to update the files. A cleanup in progress will be stopped.' + #13#10 + #13#10 +
       'Close it and continue?',
       mbConfirmation, MB_YESNO) = IDNO then
     begin
-      Result := 'Close Hezb Clean (and wait for any cleanup to finish), then run Setup again.';
+      Result := 'Close Hezb Cleaner (and wait for any cleanup to finish), then run Setup again.';
       Exit;
     end;
   end;
@@ -188,5 +188,5 @@ begin
   Sleep(1500);
 
   if HezbCleanIsRunning then
-    Result := 'Hezb Clean could not be closed. Close it from Task Manager (HezbClean.App, HezbClean.Elevated), then run Setup again.';
+    Result := 'Hezb Cleaner could not be closed. Close it from Task Manager (HezbClean.App, HezbClean.Elevated), then run Setup again.';
 end;

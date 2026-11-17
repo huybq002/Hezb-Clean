@@ -95,13 +95,29 @@ public sealed class MainViewModel : ObservableObject
     /// Shown on every tab except the cleaning screen itself: while a run is in progress,
     /// and after it finished until the user opens its result.
     /// </summary>
-    public bool ShowCleaningBanner => (IsCleaning || _unseenCleaningResult) && CurrentViewModel is not ExecutionViewModel;
+    public bool ShowCleaningBanner => !IsCleaning && _unseenCleaningResult && CurrentViewModel is not ExecutionViewModel;
 
     public string CleaningText => ExecVM is null
         ? string.Empty
         : IsCleaning
             ? string.Format(LocalizationService.T("Exec.BannerRunning"), ExecVM.OverallText, ExecVM.DurationText)
             : LocalizationService.T("Exec.BannerDone");
+
+    /// <summary>0-100, drives the ring of the cleaning overlay.</summary>
+    public double CleaningPercent => ExecVM?.Overall ?? 0;
+
+    public string CleaningPercentText => ExecVM?.OverallText ?? "0%";
+
+    public string CleaningDurationText => ExecVM?.DurationText ?? string.Empty;
+
+    public bool IsStopping => ExecVM?.IsStopping ?? false;
+
+    public string OverlayTitle => LocalizationService.T(IsStopping ? "Exec.OverlayStopping" : "Exec.OverlayTitle");
+
+    public string OverlayHint => LocalizationService.T(IsStopping ? "Exec.OverlayStoppingHint" : "Exec.OverlayHint");
+
+    /// <summary>Called when the user closes the window during a run and chooses to end it.</summary>
+    public void StopCleaning() => ExecVM?.RequestStop();
 
     private void SetUnseenResult(bool value)
     {
@@ -126,8 +142,15 @@ public sealed class MainViewModel : ObservableObject
         }
 
         if (e.PropertyName is nameof(ExecutionViewModel.IsRunning) or nameof(ExecutionViewModel.IsFinished)
-            or nameof(ExecutionViewModel.OverallText) or nameof(ExecutionViewModel.DurationText))
+            or nameof(ExecutionViewModel.OverallText) or nameof(ExecutionViewModel.DurationText)
+            or nameof(ExecutionViewModel.IsStopping))
         {
+            OnPropertyChanged(nameof(CleaningPercent));
+            OnPropertyChanged(nameof(CleaningPercentText));
+            OnPropertyChanged(nameof(CleaningDurationText));
+            OnPropertyChanged(nameof(IsStopping));
+            OnPropertyChanged(nameof(OverlayTitle));
+            OnPropertyChanged(nameof(OverlayHint));
             OnPropertyChanged(nameof(IsCleaning));
             OnPropertyChanged(nameof(CleaningText));
             OnPropertyChanged(nameof(ShowCleaningBanner));

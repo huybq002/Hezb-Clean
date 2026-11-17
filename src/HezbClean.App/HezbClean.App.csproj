@@ -40,7 +40,8 @@
   </Target>
 
   <ItemGroup>
-    <Resource Include="Assets\hezb-logo.png" />
+    <Resource Include="Assets\hezb-logo-light.png" />
+    <Resource Include="Assets\hezb-logo-dark.png" />
     <Content Include="Assets\hezb.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -53,8 +54,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\hezb.ico</ApplicationIcon>
-    <AssemblyTitle>Hezb Clean</AssemblyTitle>
-    <Product>Hezb Clean</Product>
+    <AssemblyTitle>Hezb Cleaner</AssemblyTitle>
+    <Product>Hezb Cleaner</Product>
     <Version>1.0.0</Version>
   </PropertyGroup>
 

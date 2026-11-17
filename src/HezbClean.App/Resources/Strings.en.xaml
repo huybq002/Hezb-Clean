@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <sys:String x:Key="App.Name">Hezb Clean</sys:String>
+    <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Windows disk care</sys:String>
     <sys:String x:Key="App.Version">Version 1.0</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
@@ -37,7 +37,7 @@
     <sys:String x:Key="Dash.QuickWinsSub">The largest groups, with a safety rating.</sys:String>
     <sys:String x:Key="Dash.ViewAll">View all</sys:String>
     <sys:String x:Key="Dash.TipTitle">Dry-run by default</sys:String>
-    <sys:String x:Key="Dash.TipBody">Hezb Clean only plans and previews. You confirm each group before any file is deleted.</sys:String>
+    <sys:String x:Key="Dash.TipBody">Hezb Cleaner only plans and previews. You confirm each group before any file is deleted.</sys:String>
     <sys:String x:Key="Dash.Drive">Drive</sys:String>
 
     <sys:String x:Key="Scan.Title">Scan drive</sys:String>
@@ -181,7 +181,7 @@
     <sys:String x:Key="Settings.ScheduledOff">Off</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Every {0} hours</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Always dry-run</sys:String>
-    <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Clean principle: nothing is deleted without confirmation.</sys:String>
+    <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Cleaner principle: nothing is deleted without confirmation.</sys:String>
     <sys:String x:Key="Settings.Save">Save settings</sys:String>
     <sys:String x:Key="Settings.Saved">Settings saved.</sys:String>
     <sys:String x:Key="Settings.Paths">Data locations</sys:String>
@@ -189,7 +189,7 @@
     <sys:String x:Key="Settings.LogsPath">Logs</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Open logs folder</sys:String>
     <sys:String x:Key="Settings.About">About</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Clean 1.0. All runtime data is stored in {0}.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner 1.0. All runtime data is stored in {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Dev caches</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — re-downloaded on build.</sys:String>
@@ -317,13 +317,13 @@
     <sys:String x:Key="LinkGuard.State.NeedsWindowsChoice">One more step in Windows</sys:String>
     <sys:String x:Key="LinkGuard.State.On">Links are protected</sys:String>
     <sys:String x:Key="LinkGuard.StateBody.Off">Turn it on to check links from Zalo, Telegram, email, Word, PDF and other apps before they open.</sys:String>
-    <sys:String x:Key="LinkGuard.StateBody.NeedsWindowsChoice">In Windows Settings → Default apps, choose &quot;Hezb Clean Link Guard&quot; as your web browser (at least for HTTP and HTTPS). Then press Refresh.</sys:String>
+    <sys:String x:Key="LinkGuard.StateBody.NeedsWindowsChoice">In Windows Settings → Default apps, choose &quot;Hezb Cleaner Link Guard&quot; as your web browser (at least for HTTP and HTTPS). Then press Refresh.</sys:String>
     <sys:String x:Key="LinkGuard.StateBody.On">Safe links open in your browser right away. Suspicious and dangerous links are stopped and explained.</sys:String>
     <sys:String x:Key="LinkGuard.Enable">Turn on protection</sys:String>
     <sys:String x:Key="LinkGuard.OpenWindowsSettings">Open Windows settings</sys:String>
     <sys:String x:Key="LinkGuard.Refresh">Refresh</sys:String>
     <sys:String x:Key="LinkGuard.Disable">Turn off</sys:String>
-    <sys:String x:Key="LinkGuard.HowItWorks">Hezb Clean registers as a browser. When you click a link in another app, Windows hands it to Hezb Clean, which checks it on this PC (look-alike bank and brand domains, fake punycode names, raw IP addresses, executable downloads, link shorteners and a list of known malicious links) and then opens it in the browser below. Links you click inside a web page are handled by that browser, not by Hezb Clean. Your links are never sent anywhere.</sys:String>
+    <sys:String x:Key="LinkGuard.HowItWorks">Hezb Cleaner registers as a browser. When you click a link in another app, Windows hands it to Hezb Cleaner, which checks it on this PC (look-alike bank and brand domains, fake punycode names, raw IP addresses, executable downloads, link shorteners and a list of known malicious links) and then opens it in the browser below. Links you click inside a web page are handled by that browser, not by Hezb Cleaner. Your links are never sent anywhere.</sys:String>
     <sys:String x:Key="LinkGuard.Browser">Open safe links in</sys:String>
     <sys:String x:Key="LinkGuard.BrowserHint">Your real browser. Defaults to the browser you used before turning protection on.</sys:String>
     <sys:String x:Key="LinkGuard.Blocklist">Known malicious links</sys:String>
@@ -343,7 +343,7 @@
     <sys:String x:Key="LinkGuard.Action.blocked">Stopped</sys:String>
     <sys:String x:Key="LinkGuard.Action.opened-anyway">Opened anyway</sys:String>
     <sys:String x:Key="LinkGuard.Action.error">Could not open</sys:String>
-    <sys:String x:Key="LinkGuard.ChooseInWindows">Windows Settings opened: choose &quot;Hezb Clean Link Guard&quot; as the web browser.</sys:String>
+    <sys:String x:Key="LinkGuard.ChooseInWindows">Windows Settings opened: choose &quot;Hezb Cleaner Link Guard&quot; as the web browser.</sys:String>
     <sys:String x:Key="LinkGuard.EnableFailed">Could not turn on protection.</sys:String>
     <sys:String x:Key="LinkGuard.Disabled">Protection turned off. Pick your usual browser again in Windows Settings → Default apps.</sys:String>
     <sys:String x:Key="Link.Risk.Safe">Safe</sys:String>
@@ -351,7 +351,7 @@
     <sys:String x:Key="Link.Risk.Dangerous">Dangerous</sys:String>
     <sys:String x:Key="Link.TitleDangerous">This link looks dangerous</sys:String>
     <sys:String x:Key="Link.TitleSuspicious">Be careful with this link</sys:String>
-    <sys:String x:Key="Link.SubtitleDangerous">It shows signs of phishing or malware. Hezb Clean stopped it.</sys:String>
+    <sys:String x:Key="Link.SubtitleDangerous">It shows signs of phishing or malware. Hezb Cleaner stopped it.</sys:String>
     <sys:String x:Key="Link.SubtitleSuspicious">It uses tricks often seen in scams. Open it only if you trust the sender.</sys:String>
     <sys:String x:Key="Link.Host">WEBSITE</sys:String>
     <sys:String x:Key="Link.FullUrl">FULL LINK</sys:String>
@@ -360,7 +360,7 @@
     <sys:String x:Key="Link.Close">Close</sys:String>
     <sys:String x:Key="Link.OpenAnyway">Open anyway</sys:String>
     <sys:String x:Key="Link.Open">Open link</sys:String>
-    <sys:String x:Key="Link.NoBrowser">No browser to open the link with. Choose one in Hezb Clean → Link Guard.</sys:String>
+    <sys:String x:Key="Link.NoBrowser">No browser to open the link with. Choose one in Hezb Cleaner → Link Guard.</sys:String>
     <sys:String x:Key="Link.Reason.Invalid">This is not a valid web address.</sys:String>
     <sys:String x:Key="Link.Reason.Scheme">&quot;{0}:&quot; links can run code or open files instead of a web page.</sys:String>
     <sys:String x:Key="Link.Reason.Blocklist">This link is on a public list of known malware or phishing links.</sys:String>
@@ -382,6 +382,14 @@
 
     <sys:String x:Key="Exec.BannerRunning">Cleaning {0} · {1}</sys:String>
     <sys:String x:Key="Exec.BannerDone">Cleaning finished · View result</sys:String>
+    <sys:String x:Key="Exec.OverlayTitle">Cleaning in progress</sys:String>
+    <sys:String x:Key="Exec.OverlayHint">Please wait. You can minimize the app; closing it will ask whether to stop.</sys:String>
+    <sys:String x:Key="Exec.OverlayStopping">Stopping…</sys:String>
+    <sys:String x:Key="Exec.OverlayStoppingHint">Ending the running operations. This can take a moment.</sys:String>
+    <sys:String x:Key="Exec.CloseTitle">Cleaning is still running</sys:String>
+    <sys:String x:Key="Exec.CloseBody">Closing Hezb Cleaner now ends the cleaning that is in progress. Files already removed stay removed.</sys:String>
+    <sys:String x:Key="Exec.CloseEnd">End process</sys:String>
+    <sys:String x:Key="Exec.CloseContinue">Continue cleaning</sys:String>
     <sys:String x:Key="Exec.SubRunning">{0} ({1}/{2})…</sys:String>
     <sys:String x:Key="Exec.SubRunningPercent">{0}: {3:0}% ({1}/{2})</sys:String>
     <sys:String x:Key="Exec.LogSubStart">  → {0}</sys:String>

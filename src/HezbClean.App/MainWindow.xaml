@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Hezb Clean"
+        Title="Hezb Cleaner"
         Height="840"
         Width="1320"
         MinHeight="720"
@@ -16,6 +16,22 @@
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True">
     <Grid>
+    <Grid x:Name="MainLayout">
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Style.Triggers>
+                    <!-- While files are being removed nothing else can be used. -->
+                    <DataTrigger Binding="{Binding IsCleaning}" Value="True">
+                        <Setter Property="IsEnabled" Value="False" />
+                        <Setter Property="Effect">
+                            <Setter.Value>
+                                <BlurEffect Radius="6" />
+                            </Setter.Value>
+                        </Setter>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="238" />
             <ColumnDefinition Width="*" />
@@ -35,11 +51,12 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Width="40" Height="40" Source="Assets/hezb-logo.png" Stretch="Uniform"
+                    <Image Width="40" Height="40" Source="{DynamicResource LogoImage}" Stretch="Uniform"
                            RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource App.Name}" FontSize="17" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock FontSize="19" FontWeight="ExtraBold" Foreground="{DynamicResource TextPrimaryBrush}">
+                            <Run Text="Hezb" /><Run Text=" " /><Run Text="Cleaner" Foreground="{DynamicResource BrandBrush}" />
+                        </TextBlock>
                         <TextBlock Text="{DynamicResource App.Tagline}" Style="{StaticResource Tiny}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTip="{DynamicResource App.Tagline}" />
@@ -123,5 +140,57 @@
 
             <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}" Margin="28,4,28,24" />
         </Grid>
+    </Grid>
+
+    <!-- Cleaning overlay: dims and blocks the app, shows overall progress. -->
+    <Grid Visibility="{Binding IsCleaning, Converter={StaticResource BoolToVis}}">
+        <Border Background="{DynamicResource WindowBgBrush}" Opacity="0.62" />
+        <Border Style="{StaticResource Card}" Padding="40,32" HorizontalAlignment="Center"
+                VerticalAlignment="Center" MinWidth="340">
+            <StackPanel HorizontalAlignment="Center">
+                <Grid Width="140" Height="140" HorizontalAlignment="Center">
+                    <Ellipse Width="140" Height="140" StrokeThickness="2"
+                             Stroke="{DynamicResource BrandBrush}" StrokeDashArray="5,23"
+                             RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <RotateTransform x:Name="SpinnerRotation" />
+                        </Ellipse.RenderTransform>
+                        <Ellipse.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SpinnerRotation"
+                                                         Storyboard.TargetProperty="Angle"
+                                                         From="0" To="360" Duration="0:0:3"
+                                                         RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Ellipse.Triggers>
+                    </Ellipse>
+                    <Ellipse Width="120" Height="120" StrokeThickness="10"
+                             Stroke="{DynamicResource BorderStrongBrush}" />
+                    <Ellipse Width="120" Height="120" StrokeThickness="10"
+                             Stroke="{DynamicResource BrandBrush}"
+                             StrokeDashArray="{Binding CleaningPercent, Converter={StaticResource PercentToRingDash}, ConverterParameter=34.558}"
+                             RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <RotateTransform Angle="-90" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <TextBlock Text="{Binding CleaningPercentText}" FontSize="28" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                </Grid>
+                <TextBlock Text="{Binding OverlayTitle}" FontSize="17" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" Margin="0,20,0,0"
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="{Binding CleaningDurationText}" Style="{StaticResource Muted}"
+                           HorizontalAlignment="Center" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding OverlayHint}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                           TextAlignment="Center" MaxWidth="300" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
     </Grid>
 </Window>

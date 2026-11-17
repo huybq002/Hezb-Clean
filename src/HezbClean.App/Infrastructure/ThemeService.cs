@@ -90,6 +90,16 @@ public static class ThemeService
 
         var value = IsDark ? 1 : 0;
         DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref value, sizeof(int));
+
+        try
+        {
+            window.Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(
+                $"pack://application:,,,/Assets/hezb-logo-{(IsDark ? "dark" : "light")}.png", UriKind.Absolute));
+        }
+        catch
+        {
+            // keep the exe icon
+        }
     }
 
     private static bool SystemPrefersDark()

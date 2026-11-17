@@ -71,12 +71,6 @@ public partial class App : Application
         var viewModel = new MainViewModel(settingsService, settings);
         var window = new MainWindow { DataContext = viewModel };
 
-        var iconFile = Path.Combine(AppContext.BaseDirectory, "Assets", "hezb.ico");
-        if (File.Exists(iconFile))
-        {
-            window.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(iconFile, UriKind.Absolute));
-        }
-
         foreach (var argument in e.Args)
         {
             if (argument.StartsWith("--screen=", StringComparison.OrdinalIgnoreCase))

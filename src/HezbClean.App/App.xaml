@@ -23,6 +23,7 @@
             <conv:ZeroToVisibilityConverter x:Key="ZeroToVisibility" />
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <conv:PercentToRingDashConverter x:Key="PercentToRingDash" />
 
             <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
                 <views:DashboardView />

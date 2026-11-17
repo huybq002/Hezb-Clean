@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <sys:String x:Key="App.Name">Hezb Clean</sys:String>
+    <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Chăm sóc ổ đĩa Windows</sys:String>
     <sys:String x:Key="App.Version">Phiên bản 1.0</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
@@ -37,7 +37,7 @@
     <sys:String x:Key="Dash.QuickWinsSub">Những nhóm lớn nhất, kèm mức độ an toàn.</sys:String>
     <sys:String x:Key="Dash.ViewAll">Xem tất cả</sys:String>
     <sys:String x:Key="Dash.TipTitle">Mặc định luôn là dry-run</sys:String>
-    <sys:String x:Key="Dash.TipBody">Hezb Clean chỉ lập kế hoạch và xem trước. Bạn phải xác nhận từng nhóm trước khi bất kỳ file nào bị xóa.</sys:String>
+    <sys:String x:Key="Dash.TipBody">Hezb Cleaner chỉ lập kế hoạch và xem trước. Bạn phải xác nhận từng nhóm trước khi bất kỳ file nào bị xóa.</sys:String>
     <sys:String x:Key="Dash.Drive">Ổ đĩa</sys:String>
 
     <sys:String x:Key="Scan.Title">Quét ổ đĩa</sys:String>
@@ -181,7 +181,7 @@
     <sys:String x:Key="Settings.ScheduledOff">Tắt</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Mỗi {0} giờ</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Luôn dry-run</sys:String>
-    <sys:String x:Key="Settings.DryRunLockedHint">Đây là nguyên tắc cố định của Hezb Clean: không xóa khi chưa xác nhận.</sys:String>
+    <sys:String x:Key="Settings.DryRunLockedHint">Đây là nguyên tắc cố định của Hezb Cleaner: không xóa khi chưa xác nhận.</sys:String>
     <sys:String x:Key="Settings.Save">Lưu cài đặt</sys:String>
     <sys:String x:Key="Settings.Saved">Đã lưu cài đặt.</sys:String>
     <sys:String x:Key="Settings.Paths">Đường dẫn dữ liệu</sys:String>
@@ -189,7 +189,7 @@
     <sys:String x:Key="Settings.LogsPath">Log</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Mở thư mục log</sys:String>
     <sys:String x:Key="Settings.About">Giới thiệu</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Clean 1.0. Mọi dữ liệu runtime được lưu trong {0}.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner 1.0. Mọi dữ liệu runtime được lưu trong {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Cache dev</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — tải lại được khi build.</sys:String>
@@ -317,13 +317,13 @@
     <sys:String x:Key="LinkGuard.State.NeedsWindowsChoice">Còn một bước trong Windows</sys:String>
     <sys:String x:Key="LinkGuard.State.On">Link đang được bảo vệ</sys:String>
     <sys:String x:Key="LinkGuard.StateBody.Off">Bật để kiểm tra link từ Zalo, Telegram, email, Word, PDF… trước khi mở.</sys:String>
-    <sys:String x:Key="LinkGuard.StateBody.NeedsWindowsChoice">Trong Cài đặt Windows → Ứng dụng mặc định, chọn &quot;Hezb Clean Link Guard&quot; làm trình duyệt web (ít nhất cho HTTP và HTTPS). Sau đó bấm Làm mới.</sys:String>
+    <sys:String x:Key="LinkGuard.StateBody.NeedsWindowsChoice">Trong Cài đặt Windows → Ứng dụng mặc định, chọn &quot;Hezb Cleaner Link Guard&quot; làm trình duyệt web (ít nhất cho HTTP và HTTPS). Sau đó bấm Làm mới.</sys:String>
     <sys:String x:Key="LinkGuard.StateBody.On">Link an toàn mở ngay trong trình duyệt của bạn. Link đáng ngờ và nguy hiểm bị chặn kèm lý do.</sys:String>
     <sys:String x:Key="LinkGuard.Enable">Bật bảo vệ</sys:String>
     <sys:String x:Key="LinkGuard.OpenWindowsSettings">Mở cài đặt Windows</sys:String>
     <sys:String x:Key="LinkGuard.Refresh">Làm mới</sys:String>
     <sys:String x:Key="LinkGuard.Disable">Tắt</sys:String>
-    <sys:String x:Key="LinkGuard.HowItWorks">Hezb Clean đăng ký như một trình duyệt. Khi bạn bấm link trong ứng dụng khác, Windows chuyển link cho Hezb Clean kiểm tra ngay trên máy (tên miền giả mạo ngân hàng/thương hiệu, tên miền punycode giả, địa chỉ IP trần, link tải file chạy được, link rút gọn và danh sách link độc đã biết), rồi mở bằng trình duyệt bên dưới. Link bấm bên trong trang web do trình duyệt đó xử lý, không qua Hezb Clean. Link của bạn không bị gửi đi đâu.</sys:String>
+    <sys:String x:Key="LinkGuard.HowItWorks">Hezb Cleaner đăng ký như một trình duyệt. Khi bạn bấm link trong ứng dụng khác, Windows chuyển link cho Hezb Cleaner kiểm tra ngay trên máy (tên miền giả mạo ngân hàng/thương hiệu, tên miền punycode giả, địa chỉ IP trần, link tải file chạy được, link rút gọn và danh sách link độc đã biết), rồi mở bằng trình duyệt bên dưới. Link bấm bên trong trang web do trình duyệt đó xử lý, không qua Hezb Cleaner. Link của bạn không bị gửi đi đâu.</sys:String>
     <sys:String x:Key="LinkGuard.Browser">Mở link an toàn bằng</sys:String>
     <sys:String x:Key="LinkGuard.BrowserHint">Trình duyệt thật của bạn. Mặc định là trình duyệt bạn dùng trước khi bật bảo vệ.</sys:String>
     <sys:String x:Key="LinkGuard.Blocklist">Danh sách link độc</sys:String>
@@ -343,7 +343,7 @@
     <sys:String x:Key="LinkGuard.Action.blocked">Đã chặn</sys:String>
     <sys:String x:Key="LinkGuard.Action.opened-anyway">Vẫn mở</sys:String>
     <sys:String x:Key="LinkGuard.Action.error">Không mở được</sys:String>
-    <sys:String x:Key="LinkGuard.ChooseInWindows">Đã mở Cài đặt Windows: chọn &quot;Hezb Clean Link Guard&quot; làm trình duyệt web.</sys:String>
+    <sys:String x:Key="LinkGuard.ChooseInWindows">Đã mở Cài đặt Windows: chọn &quot;Hezb Cleaner Link Guard&quot; làm trình duyệt web.</sys:String>
     <sys:String x:Key="LinkGuard.EnableFailed">Không bật được bảo vệ.</sys:String>
     <sys:String x:Key="LinkGuard.Disabled">Đã tắt bảo vệ. Chọn lại trình duyệt quen thuộc trong Cài đặt Windows → Ứng dụng mặc định.</sys:String>
     <sys:String x:Key="Link.Risk.Safe">An toàn</sys:String>
@@ -351,7 +351,7 @@
     <sys:String x:Key="Link.Risk.Dangerous">Nguy hiểm</sys:String>
     <sys:String x:Key="Link.TitleDangerous">Link này có dấu hiệu nguy hiểm</sys:String>
     <sys:String x:Key="Link.TitleSuspicious">Cẩn thận với link này</sys:String>
-    <sys:String x:Key="Link.SubtitleDangerous">Link có dấu hiệu lừa đảo hoặc mã độc. Hezb Clean đã chặn.</sys:String>
+    <sys:String x:Key="Link.SubtitleDangerous">Link có dấu hiệu lừa đảo hoặc mã độc. Hezb Cleaner đã chặn.</sys:String>
     <sys:String x:Key="Link.SubtitleSuspicious">Link dùng các mánh hay gặp trong lừa đảo. Chỉ mở nếu bạn tin người gửi.</sys:String>
     <sys:String x:Key="Link.Host">TRANG WEB</sys:String>
     <sys:String x:Key="Link.FullUrl">LINK ĐẦY ĐỦ</sys:String>
@@ -360,7 +360,7 @@
     <sys:String x:Key="Link.Close">Đóng</sys:String>
     <sys:String x:Key="Link.OpenAnyway">Vẫn mở</sys:String>
     <sys:String x:Key="Link.Open">Mở link</sys:String>
-    <sys:String x:Key="Link.NoBrowser">Không có trình duyệt để mở link. Chọn trong Hezb Clean → Bảo vệ link.</sys:String>
+    <sys:String x:Key="Link.NoBrowser">Không có trình duyệt để mở link. Chọn trong Hezb Cleaner → Bảo vệ link.</sys:String>
     <sys:String x:Key="Link.Reason.Invalid">Đây không phải địa chỉ web hợp lệ.</sys:String>
     <sys:String x:Key="Link.Reason.Scheme">Link &quot;{0}:&quot; có thể chạy mã hoặc mở file thay vì trang web.</sys:String>
     <sys:String x:Key="Link.Reason.Blocklist">Link nằm trong danh sách công khai các link mã độc/lừa đảo đã biết.</sys:String>
@@ -382,6 +382,14 @@
 
     <sys:String x:Key="Exec.BannerRunning">Đang dọn dẹp {0} · {1}</sys:String>
     <sys:String x:Key="Exec.BannerDone">Dọn dẹp xong · Xem kết quả</sys:String>
+    <sys:String x:Key="Exec.OverlayTitle">Đang dọn dẹp</sys:String>
+    <sys:String x:Key="Exec.OverlayHint">Vui lòng chờ. Bạn có thể thu nhỏ ứng dụng; khi đóng, app sẽ hỏi có dừng hay không.</sys:String>
+    <sys:String x:Key="Exec.OverlayStopping">Đang dừng…</sys:String>
+    <sys:String x:Key="Exec.OverlayStoppingHint">Đang kết thúc các thao tác đang chạy. Việc này có thể mất một lúc.</sys:String>
+    <sys:String x:Key="Exec.CloseTitle">Đang dọn dẹp</sys:String>
+    <sys:String x:Key="Exec.CloseBody">Đóng Hezb Cleaner bây giờ sẽ kết thúc tiến trình dọn dẹp đang chạy. File đã xóa sẽ không khôi phục lại.</sys:String>
+    <sys:String x:Key="Exec.CloseEnd">Kết thúc tiến trình</sys:String>
+    <sys:String x:Key="Exec.CloseContinue">Tiếp tục dọn dẹp</sys:String>
     <sys:String x:Key="Exec.SubRunning">{0} ({1}/{2})…</sys:String>
     <sys:String x:Key="Exec.SubRunningPercent">{0}: {3:0}% ({1}/{2})</sys:String>
     <sys:String x:Key="Exec.LogSubStart">  → {0}</sys:String>

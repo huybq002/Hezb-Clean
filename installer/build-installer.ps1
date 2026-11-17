@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Publishes Hezb Clean (self-contained win-x64, single file) and compiles the
+    Publishes Hezb Cleaner (self-contained win-x64, single file) and compiles the
     Inno Setup installer.
 
 .EXAMPLE

@@ -115,6 +115,23 @@ public sealed class InverseBoolConverter : IValueConverter
         => value is bool flag ? !flag : true;
 }
 
+/// <summary>
+/// 0-100 to a StrokeDashArray that draws that share of a circular ring. The parameter is the
+/// ring's circumference in stroke-thickness units (pi * (diameter - thickness) / thickness).
+/// </summary>
+public sealed class PercentToRingDashConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var circumference = double.Parse((string)parameter, CultureInfo.InvariantCulture);
+        var percent = Math.Clamp(value is double number ? number : 0d, 0d, 100d);
+        return new System.Windows.Media.DoubleCollection { circumference * percent / 100d, circumference * 2 };
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 public sealed class NonEmptyStringToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

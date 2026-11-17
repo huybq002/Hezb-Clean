@@ -70,9 +70,9 @@ static bool HandOffToApp(string? url, string language)
     NativeMethods.MessageBoxW(
         IntPtr.Zero,
         vietnamese
-            ? "Hezb Clean không mở được cửa sổ kiểm tra link, nên link chưa được mở. Hãy cài lại Hezb Clean."
-            : "Hezb Clean could not open its link check window, so the link was not opened. Please reinstall Hezb Clean.",
-        "Hezb Clean · Link Guard",
+            ? "Hezb Cleaner không mở được cửa sổ kiểm tra link, nên link chưa được mở. Hãy cài lại Hezb Cleaner."
+            : "Hezb Cleaner could not open its link check window, so the link was not opened. Please reinstall Hezb Cleaner.",
+        "Hezb Cleaner · Link Guard",
         0x00000030 | 0x00040000); // MB_ICONWARNING | MB_TOPMOST
     return false;
 }

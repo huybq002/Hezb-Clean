@@ -86,8 +86,8 @@ public static class BrowserIntegration
 
         using (var progId = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{ProgId}"))
         {
-            progId.SetValue(string.Empty, "Hezb Clean Link Guard");
-            progId.SetValue("FriendlyTypeName", "Hezb Clean Link Guard");
+            progId.SetValue(string.Empty, "Hezb Cleaner Link Guard");
+            progId.SetValue("FriendlyTypeName", "Hezb Cleaner Link Guard");
             using var progIcon = progId.CreateSubKey("DefaultIcon");
             progIcon.SetValue(string.Empty, icon);
             using var command = progId.CreateSubKey(@"shell\open\command");
@@ -96,7 +96,7 @@ public static class BrowserIntegration
 
         using (var client = Registry.CurrentUser.CreateSubKey($@"{ClientsPath}\{ClientKey}"))
         {
-            client.SetValue(string.Empty, "Hezb Clean Link Guard");
+            client.SetValue(string.Empty, "Hezb Cleaner Link Guard");
             using (var clientIcon = client.CreateSubKey("DefaultIcon"))
             {
                 clientIcon.SetValue(string.Empty, icon);
@@ -108,7 +108,7 @@ public static class BrowserIntegration
             }
 
             using var capabilities = client.CreateSubKey("Capabilities");
-            capabilities.SetValue("ApplicationName", "Hezb Clean Link Guard");
+            capabilities.SetValue("ApplicationName", "Hezb Cleaner Link Guard");
             capabilities.SetValue("ApplicationDescription", "Checks links for phishing and malware before opening them in your browser.");
             capabilities.SetValue("ApplicationIcon", icon);
             using (var urls = capabilities.CreateSubKey("URLAssociations"))

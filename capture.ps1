@@ -1,6 +1,6 @@
-param([string]$Screen = 'dashboard', [switch]$Attach)
+﻿param([string]$Screen = 'dashboard', [switch]$Attach)
 
-$root = 'H:\Projects\HezbClean'
+$root = 'H:\Hezb\Hezb-cleaning'
 $exe = Join-Path $root 'src\HezbClean.App\bin\Debug\net8.0-windows\HezbClean.App.exe'
 $out = Join-Path $root ("screenshots\" + $Screen + ".png")
 New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
