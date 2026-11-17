@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using HezbClean.Core.Cleanup;
 using HezbClean.Core.Security;
@@ -57,7 +58,8 @@ public sealed record AdminOperationProgress(
     int Total,
     bool Finished,
     bool Success,
-    string? Message);
+    string? Message,
+    double? Percent = null);
 
 public interface IAdminActionRunner
 {
@@ -95,6 +97,10 @@ public static class AdminProgressFile
 
     public static string StartLine(int index, int total, AdminOperation operation)
         => $"start|{index}|{total}|{operation}";
+
+    /// <summary>Live percentage of a running operation (DISM prints one).</summary>
+    public static string PercentLine(int index, int total, AdminOperation operation, double percent)
+        => $"pct|{index}|{total}|{operation}|{percent.ToString("0.#", CultureInfo.InvariantCulture)}";
 
     public static string EndLine(int index, int total, AdminOperation operation, bool success, string? message)
         => $"end|{index}|{total}|{operation}|{(success ? "ok" : "fail")}|{Sanitize(message)}";
@@ -142,6 +148,13 @@ public static class AdminProgressFile
             !Enum.IsDefined(operation))
         {
             return null;
+        }
+
+        if (parts[0] == "pct" && parts.Length == 5 &&
+            double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var percent) &&
+            percent is >= 0 and <= 100)
+        {
+            return new AdminOperationProgress(operation, index, total, false, false, null, percent);
         }
 
         if (parts[0] == "start" && parts.Length == 4)

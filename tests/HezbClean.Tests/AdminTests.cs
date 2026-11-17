@@ -172,7 +172,7 @@ public sealed class AdminTests
                 CancellationToken.None);
 
         var sub = updates.Where(update => update.SubStep is not null).ToList();
-        Assert.Equal(10, sub.Count); // 5 operations x (start, end)
+        Assert.Equal(8, sub.Count); // 4 operations (no DISM analysis) x (start, end)
         Assert.All(sub, update => Assert.Equal("windows", update.CurrentActionId));
         Assert.All(sub, update => Assert.Equal(StepStatus.Running, update.Status));
         Assert.False(sub[0].SubStep!.Finished);
@@ -203,7 +203,10 @@ public sealed class AdminTests
             .ExecuteAsync(new CleanupPlan(new[] { action }), null, CancellationToken.None);
 
         Assert.NotNull(captured);
-        foreach (var operation in new[] { AdminOperation.DiskCleanup, AdminOperation.DismAnalyze, AdminOperation.DismCleanup })
+        // DISM "analyze" only reports a size and frees nothing: it is not part of the job.
+        Assert.DoesNotContain(captured!.Operations, request => request.Operation == AdminOperation.DismAnalyze);
+
+        foreach (var operation in new[] { AdminOperation.DiskCleanup, AdminOperation.DismCleanup })
         {
             // No time limit: a timer must never kill DISM halfway through a component cleanup.
             Assert.Equal(
@@ -282,6 +285,86 @@ public sealed class AdminTests
         finally
         {
             ProcessTools.TryKill(process);
+        }
+    }
+
+    [Fact]
+    public async Task ReadAllReportingPercent_FollowsDismProgressDrawnWithCarriageReturns()
+    {
+        // DISM redraws one line with \r; nothing is available line by line until it ends.
+        var dismOutput =
+            "Deployment Image Servicing and Management tool\r\nVersion: 10.0.26100.1\r\n\r\n" +
+            "[                           0.0%                           ]\r" +
+            "[=====                     10.0%                           ]\r" +
+            "[=====                     10.4%                           ]\r" + // under one whole step: not reported
+            "[==============            50.0%                           ]\r" +
+            "[===========================65.0%=====                     ]\r" +
+            "[==========================100.0%==========================]\r\n" +
+            "The operation completed successfully.\r\n";
+
+        var seen = new List<double>();
+        var text = await ProcessTools.ReadAllReportingPercentAsync(new StringReader(dismOutput), seen.Add);
+
+        Assert.Equal(dismOutput, text); // the full output is still captured for the log
+        Assert.Equal(new[] { 0d, 10d, 50d, 65d, 100d }, seen);
+    }
+
+    [Fact]
+    public async Task ReadAllReportingPercent_IgnoresNumbersThatAreNotPercentages()
+    {
+        var seen = new List<double>();
+        await ProcessTools.ReadAllReportingPercentAsync(
+            new StringReader("Version: 10.0.26100.1\r\nImage size: 6.2 GB\r\n250% is not a percentage\r\n"), seen.Add);
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public void ProgressFile_PercentLines_RoundTripAndStayInRange()
+    {
+        var line = AdminProgressFile.PercentLine(3, 4, AdminOperation.DismCleanup, 65.04);
+        Assert.Equal("pct|3|4|DismCleanup|65", line);
+        var parsed = AdminProgressFile.ParseLine(line);
+        Assert.Equal(new AdminOperationProgress(AdminOperation.DismCleanup, 3, 4, false, false, null, 65d), parsed);
+
+        Assert.Null(AdminProgressFile.ParseLine("pct|3|4|DismCleanup|101"));
+        Assert.Null(AdminProgressFile.ParseLine("pct|3|4|DismCleanup|abc"));
+        Assert.Null(AdminProgressFile.ParseLine("pct|3|4|DismCleanup"));
+    }
+
+    [Fact]
+    public async Task Executor_OverallPercentFollowsTheOperationPercentage()
+    {
+        var windows = new CleanupAction(
+            "windows", "windows", "Act.Windows.Title", "Act.Windows.Detail",
+            123, SafetyLevel.Caution, true, "admin", Array.Empty<string>(), false);
+
+        var runner = new PercentRunner();
+        var updates = new List<ExecutionProgress>();
+        await new RealCleanupExecutor(RuleCatalog.Default, runner)
+            .ExecuteAsync(
+                new CleanupPlan(new[] { windows }),
+                new InlineProgress<ExecutionProgress>(update => { lock (updates) { updates.Add(update); } }),
+                CancellationToken.None);
+
+        // Job has 4 operations; the DISM cleanup is the 4th (75..100% of this single step).
+        var dism = updates.Where(update => update.SubStep is { Percent: not null }).ToList();
+        Assert.Equal(new[] { 75d + 0.25 * 25, 75d + 0.5 * 25, 75d + 0.9 * 25 }, dism.Select(update => update.Percent));
+    }
+
+    private sealed class PercentRunner : IAdminActionRunner
+    {
+        public Task<AdminJobResult> RunAsync(
+            AdminJob job,
+            CancellationToken cancellationToken,
+            IProgress<AdminOperationProgress>? progress = null)
+        {
+            var total = job.Operations.Count;
+            foreach (var percent in new[] { 25d, 50d, 90d })
+            {
+                progress?.Report(new AdminOperationProgress(AdminOperation.DismCleanup, total, total, false, false, null, percent));
+            }
+
+            return Task.FromResult(new AdminJobResult(job.JobId, true, Array.Empty<AdminOperationResult>(), "ok"));
         }
     }
 

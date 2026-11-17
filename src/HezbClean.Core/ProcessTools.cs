@@ -113,6 +113,48 @@ public static class ProcessTools
         }
     }
 
+    /// <summary>
+    /// Reads a whole output stream and reports percentages as they appear
+    /// (DISM redraws "[====  65.0% ====]" with carriage returns, so nothing is
+    /// readable line by line until it ends). Reports only whole-percent steps and 100%.
+    /// </summary>
+    public static async Task<string> ReadAllReportingPercentAsync(TextReader reader, Action<double> onPercent)
+    {
+        var all = new System.Text.StringBuilder();
+        var number = new System.Text.StringBuilder();
+        var buffer = new char[512];
+        var last = -1d;
+        int read;
+
+        while ((read = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+        {
+            all.Append(buffer, 0, read);
+            for (var index = 0; index < read; index++)
+            {
+                var character = buffer[index];
+                if (char.IsAsciiDigit(character) || (character == '.' && number.Length > 0))
+                {
+                    number.Append(character);
+                    continue;
+                }
+
+                if (character == '%' && number.Length > 0 &&
+                    double.TryParse(number.ToString(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var percent) &&
+                    percent is >= 0 and <= 100 &&
+                    (last < 0 || percent >= last + 1 || (percent >= 100 && last < 100)))
+                {
+                    last = percent;
+                    onPercent(percent);
+                }
+
+                number.Clear();
+            }
+        }
+
+        return all.ToString();
+    }
+
     public enum WaitOutcome
     {
         Exited,

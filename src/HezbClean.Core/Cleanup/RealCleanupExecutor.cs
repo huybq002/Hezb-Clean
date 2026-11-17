@@ -58,7 +58,8 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 ? null
                 : new InlineProgress<AdminOperationProgress>(sub =>
                 {
-                    var fraction = (sub.Index - 1 + (sub.Finished ? 1 : 0)) / (double)Math.Max(1, sub.Total);
+                    var within = sub.Finished ? 1d : (sub.Percent ?? 0d) / 100d;
+                    var fraction = (sub.Index - 1 + within) / Math.Max(1, sub.Total);
                     progress.Report(new ExecutionProgress(
                         (stepIndex + fraction) * 100d / plan.Actions.Count,
                         action.Id,
@@ -376,8 +377,9 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 new(AdminOperation.PowerCfgHibernateOff),
                 new(AdminOperation.DeleteWindowsLeftovers),
                 // DISM and cleanmgr run until they finish; the user can cancel the job.
+                // No DISM "analyze" step: it only reports the component store size, frees
+                // nothing, and routinely took longer than the cleanup it precedes.
                 new(AdminOperation.DiskCleanup, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),
-                new(AdminOperation.DismAnalyze, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),
                 new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: AdminOperationRequest.NoTimeLimit)
             });
     }

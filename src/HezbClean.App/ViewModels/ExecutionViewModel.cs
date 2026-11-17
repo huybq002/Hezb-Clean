@@ -288,6 +288,14 @@ public sealed class ExecutionViewModel : ObservableObject
         var name = LocalizationService.T($"Admin.Op.{subStep.Operation}");
         if (!subStep.Finished)
         {
+            if (subStep.Percent is { } percent)
+            {
+                // Live percentage (DISM): refresh the line under the step, no log spam.
+                row.MessageText = string.Format(
+                    LocalizationService.T("Exec.SubRunningPercent"), name, subStep.Index, subStep.Total, percent);
+                return;
+            }
+
             row.MessageText = string.Format(LocalizationService.T("Exec.SubRunning"), name, subStep.Index, subStep.Total);
             AppendLog(string.Format(LocalizationService.T("Exec.LogSubStart"), name));
             return;

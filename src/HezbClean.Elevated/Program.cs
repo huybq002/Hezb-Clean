@@ -89,6 +89,7 @@ try
 
         log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {request.Operation}");
         AdminProgressFile.Append(progressPath, AdminProgressFile.StartLine(operationIndex + 1, total, request.Operation));
+        JobContext.BeginOperation(progressPath, operationIndex + 1, total, request.Operation);
         var operationResult = RunOperation(request, log);
         AdminProgressFile.Append(
             progressPath,
@@ -201,7 +202,7 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         };
 
         process.Start();
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stdoutTask = ProcessTools.ReadAllReportingPercentAsync(process.StandardOutput, JobContext.ReportPercent);
         var stderrTask = process.StandardError.ReadToEndAsync();
 
         // Wait until the process finishes, checking the app's cancel signal twice a
@@ -482,6 +483,23 @@ static AdminOperationResult DeleteAutorunValues(IReadOnlyList<string> values, St
 
 internal static class JobContext
 {
+    private static string _progressPath = string.Empty;
+    private static int _index;
+    private static int _total;
+    private static AdminOperation _operation;
+
     /// <summary>The running job's cancel-signal file (see AdminProgressFile.CancelPathFor).</summary>
     public static string CancelPath { get; set; } = string.Empty;
+
+    public static void BeginOperation(string progressPath, int index, int total, AdminOperation operation)
+    {
+        _progressPath = progressPath;
+        _index = index;
+        _total = total;
+        _operation = operation;
+    }
+
+    /// <summary>Called by the output reader of the running tool (DISM prints a percentage).</summary>
+    public static void ReportPercent(double percent)
+        => AdminProgressFile.Append(_progressPath, AdminProgressFile.PercentLine(_index, _total, _operation, percent));
 }

@@ -383,6 +383,7 @@
     <sys:String x:Key="Exec.BannerRunning">Cleaning {0} · {1}</sys:String>
     <sys:String x:Key="Exec.BannerDone">Cleaning finished · View result</sys:String>
     <sys:String x:Key="Exec.SubRunning">{0} ({1}/{2})…</sys:String>
+    <sys:String x:Key="Exec.SubRunningPercent">{0}: {3:0}% ({1}/{2})</sys:String>
     <sys:String x:Key="Exec.LogSubStart">  → {0}</sys:String>
     <sys:String x:Key="Exec.LogSubDone">  ✓ {0}</sys:String>
     <sys:String x:Key="Exec.LogSubFailed">  ✗ {0}: {1}</sys:String>
