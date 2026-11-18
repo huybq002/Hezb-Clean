@@ -96,7 +96,7 @@ public partial class App : Application
         }
     }
 
-    private static void LogError(Exception? exception)
+    internal static void LogError(Exception? exception)
     {
         if (exception is null)
         {

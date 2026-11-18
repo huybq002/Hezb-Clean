@@ -91,6 +91,9 @@ public sealed class MainViewModel : ObservableObject
     // A run finished while the user was on another tab and its result was not opened yet.
     private bool _unseenCleaningResult;
 
+    // Preview flag of the last finished run, for its report (IsDemo is reset after the run).
+    private bool _lastRunWasDemo;
+
     /// <summary>
     /// Shown on every tab except the cleaning screen itself: while a run is in progress,
     /// and after it finished until the user opens its result.
@@ -135,6 +138,11 @@ public sealed class MainViewModel : ObservableObject
 
     private void OnExecutionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ExecutionViewModel.IsFinished) && ExecVM is { IsFinished: true })
+        {
+            RefreshAfterCleaning();
+        }
+
         if (e.PropertyName == nameof(ExecutionViewModel.IsFinished) && ExecVM is { } execution)
         {
             // Finished while another tab is open: keep a way back to the result.
@@ -154,6 +162,29 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsCleaning));
             OnPropertyChanged(nameof(CleaningText));
             OnPropertyChanged(nameof(ShowCleaningBanner));
+        }
+    }
+
+    /// <summary>
+    /// The files a scan listed are gone (or the run was stopped halfway), so the scan, results,
+    /// details and plan tabs would show things that no longer exist. Start them over and
+    /// refresh the drive numbers; the report offers a new scan.
+    /// </summary>
+    private void RefreshAfterCleaning()
+    {
+        // The report is opened later ("View report"); it must still know this was a preview run.
+        _lastRunWasDemo = IsDemo;
+        var drive = DashboardVM.SelectedDrive.Name;
+        var key = _currentKey;
+
+        BuildScanFlow();
+        SetScanDrive(drive);
+        IsDemo = false;
+
+        // The screen on show may still be bound to a ViewModel that was just replaced.
+        if (key is not ("Execution" or "Report" or "Settings" or "Security" or "LinkGuard"))
+        {
+            ShowScreen(key is "Details" or "Plan" or "Scan" ? "Results" : key);
         }
     }
 
@@ -271,6 +302,22 @@ public sealed class MainViewModel : ObservableObject
     }
 
     private void BuildViewModels()
+    {
+        BuildScanFlow();
+        BuildRunAndSettings();
+
+        // Sidebar titles are read once per item: tell them the language may have changed.
+        foreach (var item in NavItems)
+        {
+            item.Refresh();
+        }
+    }
+
+    /// <summary>
+    /// Dashboard, scan, results, details and plan: everything that describes one scan.
+    /// Rebuilt after a cleaning run, because its data (sizes, items, plan) is then stale.
+    /// </summary>
+    private void BuildScanFlow()
     {
         DashboardVM = new DashboardViewModel();
         DashboardVM.ScanRequested += StartScan;
@@ -399,7 +446,10 @@ public sealed class MainViewModel : ObservableObject
             ShowScreen("Execution");
         };
         PlanVM.CancelRequested += () => ShowScreen("Results");
+    }
 
+    private void BuildRunAndSettings()
+    {
         // A cleaning run keeps going while the UI is rebuilt (language, settings): keep
         // its ViewModel so the progress is not orphaned.
         if (ExecVM is not { IsRunning: true })
@@ -413,7 +463,7 @@ public sealed class MainViewModel : ObservableObject
             ExecVM = new ExecutionViewModel(_executor);
             ExecVM.Completed += report =>
             {
-                ReportVM.Load(report, IsDemo);
+                ReportVM.Load(report, ExecVM.IsFinished ? _lastRunWasDemo : IsDemo);
                 ShowScreen("Report");
             };
             ExecVM.PropertyChanged += OnExecutionChanged;
@@ -560,7 +610,9 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RunScheduledScanAsync()
     {
-        if (ScanVM.IsScanning || _scheduledScanRunning)
+        // A scan during a cleaning run would list files being deleted, and its result would
+        // land in the tabs that are reset when the run ends.
+        if (ScanVM.IsScanning || _scheduledScanRunning || IsCleaning)
         {
             return;
         }

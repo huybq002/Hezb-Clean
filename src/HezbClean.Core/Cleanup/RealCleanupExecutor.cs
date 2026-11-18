@@ -42,10 +42,19 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         var done = 0;
         var skipped = 0;
         var failed = 0;
+        var cancelled = false;
 
         for (var index = 0; index < plan.Actions.Count; index++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // Stopped: what already ran is real (files are gone), so return a report of it
+            // instead of throwing; the steps that did not run are marked skipped.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                cancelled = true;
+                skipped += MarkStopped(steps, index);
+                break;
+            }
+
             var action = plan.Actions[index];
 
             steps[index] = steps[index] with { Status = StepStatus.Running };
@@ -54,10 +63,22 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             // Multi-operation steps (Windows cleanup) report each operation as it
             // starts and ends; the overall percent moves inside the step's share.
             var stepIndex = index;
+            var lastFinishedOperation = 0;
             var subStepProgress = progress is null
                 ? null
                 : new InlineProgress<AdminOperationProgress>(sub =>
                 {
+                    // A late percentage of an operation that already ended (its output was
+                    // still being read) must not move the progress backwards.
+                    if (sub.Finished)
+                    {
+                        lastFinishedOperation = Math.Max(lastFinishedOperation, sub.Index);
+                    }
+                    else if (sub.Index <= lastFinishedOperation)
+                    {
+                        return;
+                    }
+
                     var within = sub.Finished ? 1d : (sub.Percent ?? 0d) / 100d;
                     var fraction = (sub.Index - 1 + within) / Math.Max(1, sub.Total);
                     progress.Report(new ExecutionProgress(
@@ -67,7 +88,18 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                         sub));
                 });
 
-            var outcome = await RunActionAsync(action, cancellationToken, subStepProgress).ConfigureAwait(false);
+            StepOutcome outcome;
+            try
+            {
+                outcome = await RunActionAsync(action, cancellationToken, subStepProgress).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                cancelled = true;
+                skipped += MarkStopped(steps, index);
+                progress?.Report(new ExecutionProgress(index * 100d / plan.Actions.Count, action.Id, StepStatus.Skipped));
+                break;
+            }
 
             freed += outcome.Freed;
             failed += outcome.ExtraFailures;
@@ -94,7 +126,18 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
         }
 
         stopwatch.Stop();
-        return new ExecutionReport(freed, done, skipped, failed, stopwatch.Elapsed, steps);
+        return new ExecutionReport(freed, done, skipped, failed, stopwatch.Elapsed, steps, cancelled);
+    }
+
+    /// <summary>Marks the step at <paramref name="from"/> and all later ones as stopped; returns how many.</summary>
+    private static int MarkStopped(List<ExecutionStep> steps, int from)
+    {
+        for (var index = from; index < steps.Count; index++)
+        {
+            steps[index] = steps[index] with { Status = StepStatus.Skipped, MessageKey = "Exec.Cancelled", MessageText = null };
+        }
+
+        return steps.Count - from;
     }
 
     /// <summary>Result of one plan step.</summary>
@@ -376,7 +419,8 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             {
                 new(AdminOperation.PowerCfgHibernateOff),
                 new(AdminOperation.DeleteWindowsLeftovers),
-                // DISM and cleanmgr run until they finish; the user can cancel the job.
+                // DISM and cleanmgr run until they finish; the user can stop the job. cleanmgr
+                // runs unattended and the helper stops it only if it stops doing any work.
                 // No DISM "analyze" step: it only reports the component store size, frees
                 // nothing, and routinely took longer than the cleanup it precedes.
                 new(AdminOperation.DiskCleanup, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),

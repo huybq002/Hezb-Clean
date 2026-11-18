@@ -40,6 +40,14 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // The run finished while the dialog was open: nothing left to stop, just close.
+            if (!viewModel.IsCleaning)
+            {
+                e.Cancel = false;
+                base.OnClosing(e);
+                return;
+            }
+
             _closeAfterStop = true;
             viewModel.PropertyChanged += CloseWhenStopped;
             viewModel.StopCleaning();

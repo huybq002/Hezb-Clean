@@ -20,6 +20,135 @@ public static class ProcessTools
     [DllImport("kernel32.dll")]
     private static extern bool CloseHandle(IntPtr handle);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint Size;
+        public uint Usage;
+        public uint ProcessId;
+        public IntPtr DefaultHeapId;
+        public uint ModuleId;
+        public uint Threads;
+        public uint ParentProcessId;
+        public int PriorityClassBase;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string ExeFile;
+    }
+
+    private const uint SnapshotProcesses = 0x00000002;
+
+    /// <summary>
+    /// A number that grows while a process tree does work: CPU time plus bytes read/written
+    /// by the process, all its descendants, and any process named in
+    /// <paramref name="relatedNames"/> (work done for it by a service, e.g. TiWorker for
+    /// Disk Cleanup's "Update Cleanup"). Unreadable processes are skipped.
+    /// </summary>
+    public static long SampleActivity(int rootProcessId, IReadOnlyCollection<string>? relatedNames = null)
+    {
+        var parents = new List<(int Id, int Parent, string Name)>();
+        var snapshot = CreateToolhelp32Snapshot(SnapshotProcesses, 0);
+        if (snapshot != IntPtr.Zero && snapshot != new IntPtr(-1))
+        {
+            try
+            {
+                var entry = new ProcessEntry32 { Size = (uint)Marshal.SizeOf<ProcessEntry32>() };
+                if (Process32FirstW(snapshot, ref entry))
+                {
+                    do
+                    {
+                        parents.Add(((int)entry.ProcessId, (int)entry.ParentProcessId, entry.ExeFile ?? string.Empty));
+                    }
+                    while (Process32NextW(snapshot, ref entry));
+                }
+            }
+            finally
+            {
+                CloseHandle(snapshot);
+            }
+        }
+
+        var watched = new HashSet<int> { rootProcessId };
+        var grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var (id, parent, _) in parents)
+            {
+                if (watched.Contains(parent) && id != parent && watched.Add(id))
+                {
+                    grew = true;
+                }
+            }
+        }
+
+        if (relatedNames is { Count: > 0 })
+        {
+            foreach (var (id, _, name) in parents)
+            {
+                if (relatedNames.Contains(System.IO.Path.GetFileNameWithoutExtension(name), StringComparer.OrdinalIgnoreCase))
+                {
+                    watched.Add(id);
+                }
+            }
+        }
+
+        long total = 0;
+        foreach (var id in watched)
+        {
+            var handle = OpenProcess(ProcessQueryLimitedInformation, false, id);
+            if (handle == IntPtr.Zero)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (GetProcessTimes(handle, out _, out _, out var kernel, out var user))
+                {
+                    total += kernel + user;
+                }
+
+                if (GetProcessIoCounters(handle, out var io))
+                {
+                    total += (long)(io.ReadTransferCount + io.WriteTransferCount + io.OtherTransferCount);
+                }
+            }
+            finally
+            {
+                CloseHandle(handle);
+            }
+        }
+
+        return total;
+    }
+
     /// <summary>
     /// Runs a process with redirected output and waits for it without blocking a
     /// thread. Cancellation throws <see cref="OperationCanceledException"/>; the
@@ -141,11 +270,19 @@ public static class ProcessTools
                 if (character == '%' && number.Length > 0 &&
                     double.TryParse(number.ToString(), System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var percent) &&
-                    percent is >= 0 and <= 100 &&
-                    (last < 0 || percent >= last + 1 || (percent >= 100 && last < 100)))
+                    percent is >= 0 and <= 100)
                 {
-                    last = percent;
-                    onPercent(percent);
+                    // After a bar reached 100%, a lower value is the start of the next bar.
+                    if (last >= 100 && percent < 100)
+                    {
+                        last = -1;
+                    }
+
+                    if (last < 0 || percent >= last + 1 || (percent >= 100 && last < 100))
+                    {
+                        last = percent;
+                        onPercent(percent);
+                    }
                 }
 
                 number.Clear();
@@ -159,7 +296,10 @@ public static class ProcessTools
     {
         Exited,
         Cancelled,
-        TimedOut
+        TimedOut,
+
+        /// <summary>No activity (see <see cref="SampleActivity"/>) for the idle limit.</summary>
+        Stalled
     }
 
     /// <summary>
@@ -167,14 +307,21 @@ public static class ProcessTools
     /// stop an elevated helper it cannot terminate) and, only when a limit is given,
     /// for a timeout. With no limit it waits as long as the process runs.
     /// </summary>
+    /// <param name="activity">Optional work counter (grows while the process works).</param>
+    /// <param name="idleLimit">With <paramref name="activity"/>: stop waiting once it has not
+    /// grown for this long. A busy process may run as long as it needs.</param>
     public static WaitOutcome WaitForExitOrSignal(
         Process process,
         string? cancelFile,
         TimeSpan? limit,
-        TimeSpan? pollInterval = null)
+        TimeSpan? pollInterval = null,
+        Func<long>? activity = null,
+        TimeSpan? idleLimit = null)
     {
         var poll = (int)(pollInterval ?? TimeSpan.FromMilliseconds(500)).TotalMilliseconds;
         var waited = Stopwatch.StartNew();
+        var idle = Stopwatch.StartNew();
+        var lastActivity = activity?.Invoke() ?? 0;
 
         // WaitForExit(int) does not wait for redirected output to close.
         while (!process.WaitForExit(poll))
@@ -187,6 +334,20 @@ public static class ProcessTools
             if (limit is { } max && waited.Elapsed > max)
             {
                 return WaitOutcome.TimedOut;
+            }
+
+            if (activity is not null && idleLimit is { } idleMax)
+            {
+                var now = activity();
+                if (now != lastActivity)
+                {
+                    lastActivity = now;
+                    idle.Restart();
+                }
+                else if (idle.Elapsed > idleMax)
+                {
+                    return WaitOutcome.Stalled;
+                }
             }
         }
 

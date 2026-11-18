@@ -132,6 +132,7 @@
     <sys:String x:Key="Exec.LogSkipped">Skipped: {0}</sys:String>
     <sys:String x:Key="Exec.LogFinished">Plan finished.</sys:String>
     <sys:String x:Key="Exec.Cancelled">Stopped by user.</sys:String>
+    <sys:String x:Key="Exec.LogError">Error: {0}. The remaining steps were not completed.</sys:String>
     <sys:String x:Key="Exec.DoneMessage">Processed</sys:String>
     <sys:String x:Key="Exec.SkipLockedMessage">Some files are in use</sys:String>
     <sys:String x:Key="Exec.SkipAdminMessage">Skipped: requires the admin helper (not enabled yet).</sys:String>
@@ -145,6 +146,7 @@
 
     <sys:String x:Key="Report.Title">Report</sys:String>
     <sys:String x:Key="Report.Subtitle">Summary of the latest cleanup.</sys:String>
+    <sys:String x:Key="Report.StoppedNote">The cleanup was stopped. Steps that did not run are marked Skipped.</sys:String>
     <sys:String x:Key="Report.Freed">Freed</sys:String>
     <sys:String x:Key="Report.Actions">Actions completed</sys:String>
     <sys:String x:Key="Report.Skipped">Skipped</sys:String>

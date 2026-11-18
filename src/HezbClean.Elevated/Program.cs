@@ -183,7 +183,14 @@ static AdminOperationResult RunOperation(AdminOperationRequest request, StringBu
     }
 }
 
-static AdminOperationResult RunProcess(string fileName, string arguments, AdminOperation operation, StringBuilder log, int timeoutMinutes)
+static AdminOperationResult RunProcess(
+    string fileName,
+    string arguments,
+    AdminOperation operation,
+    StringBuilder log,
+    int timeoutMinutes,
+    TimeSpan? idleLimit = null,
+    IReadOnlyCollection<string>? relatedProcesses = null)
 {
     var output = new StringBuilder();
     try
@@ -202,7 +209,7 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         };
 
         process.Start();
-        var stdoutTask = ProcessTools.ReadAllReportingPercentAsync(process.StandardOutput, JobContext.ReportPercent);
+        var stdoutTask = ProcessTools.ReadAllReportingPercentAsync(process.StandardOutput, JobContext.PercentReporter());
         var stderrTask = process.StandardError.ReadToEndAsync();
 
         // Wait until the process finishes, checking the app's cancel signal twice a
@@ -211,18 +218,27 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
         var limit = timeoutMinutes > 0 ? TimeSpan.FromMinutes(timeoutMinutes) : (TimeSpan?)null;
         var timedOut = false;
         var cancelled = false;
+        var stalled = false;
         try
         {
-            var outcome = ProcessTools.WaitForExitOrSignal(process, JobContext.CancelPath, limit);
+            // With an idle limit the tool may run as long as it keeps working; it is only
+            // stopped when it (and the processes doing work for it) show no activity.
+            var processId = process.Id;
+            Func<long>? activity = idleLimit is null
+                ? null
+                : () => ProcessTools.SampleActivity(processId, relatedProcesses);
+            var outcome = ProcessTools.WaitForExitOrSignal(
+                process, JobContext.CancelPath, limit, TimeSpan.FromSeconds(2), activity, idleLimit);
             timedOut = outcome == ProcessTools.WaitOutcome.TimedOut;
             cancelled = outcome == ProcessTools.WaitOutcome.Cancelled;
+            stalled = outcome == ProcessTools.WaitOutcome.Stalled;
         }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
             log.AppendLine($"process wait failed: {exception.Message}");
         }
 
-        if (timedOut || cancelled)
+        if (timedOut || cancelled || stalled)
         {
             try
             {
@@ -253,6 +269,13 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
             return new AdminOperationResult(operation, false, "cancelled", output.ToString());
         }
 
+        if (stalled)
+        {
+            var minutes = idleLimit!.Value.TotalMinutes;
+            log.AppendLine($"{fileName} showed no activity for {minutes:0} minutes and was terminated");
+            return new AdminOperationResult(operation, false, $"no activity for {minutes:0} minutes", output.ToString());
+        }
+
         if (timedOut)
         {
             log.AppendLine($"{fileName} timed out after {timeoutMinutes} minutes and was terminated");
@@ -278,12 +301,33 @@ static AdminOperationResult RunProcess(string fileName, string arguments, AdminO
 
 static AdminOperationResult RunDiskCleanup(StringBuilder log, int timeoutMinutes)
 {
-    // cleanmgr has no supported unattended target-selection besides sagerun, and
-    // sagerun can keep the process alive waiting on a UI pass. Run the classic
-    // Disk Cleanup (cleanmgr.exe) with a bounded timeout; the job's other steps
-    // (DISM component cleanup, hibernation off) do the actual space reclaim.
+    // Unattended Disk Cleanup: "/sagerun" with a preset of safe handlers shows no dialog
+    // waiting for a click ("/verylowdisk" ends on one). Instead of a fixed time limit, a
+    // watchdog stops it only when cleanmgr, its children (dismhost) and the servicing
+    // processes working for it (TiWorker, TrustedInstaller) stop doing any work.
     var cleanmgr = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "cleanmgr.exe");
-    return RunProcess(cleanmgr, "/verylowdisk", AdminOperation.DiskCleanup, log, timeoutMinutes);
+    try
+    {
+        var selected = HezbClean.Core.Cleanup.DiskCleanupPreset.Apply();
+        log.AppendLine($"disk cleanup handlers: {string.Join(", ", selected)}");
+        if (selected.Count == 0)
+        {
+            return new AdminOperationResult(AdminOperation.DiskCleanup, true, "no handlers to run", string.Empty);
+        }
+
+        return RunProcess(
+            cleanmgr,
+            HezbClean.Core.Cleanup.DiskCleanupPreset.Arguments,
+            AdminOperation.DiskCleanup,
+            log,
+            timeoutMinutes,
+            idleLimit: DiskCleanupIdleLimit,
+            relatedProcesses: new[] { "dismhost", "TiWorker", "TrustedInstaller" });
+    }
+    finally
+    {
+        HezbClean.Core.Cleanup.DiskCleanupPreset.Clear();
+    }
 }
 
 static void AppendDrainedOutput(
@@ -481,6 +525,12 @@ static AdminOperationResult DeleteAutorunValues(IReadOnlyList<string> values, St
         output.ToString());
 }
 
+internal partial class Program
+{
+    /// <summary>How long Disk Cleanup may show no activity before it is considered stuck.</summary>
+    internal static readonly TimeSpan DiskCleanupIdleLimit = TimeSpan.FromMinutes(5);
+}
+
 internal static class JobContext
 {
     private static string _progressPath = string.Empty;
@@ -499,7 +549,17 @@ internal static class JobContext
         _operation = operation;
     }
 
-    /// <summary>Called by the output reader of the running tool (DISM prints a percentage).</summary>
-    public static void ReportPercent(double percent)
-        => AdminProgressFile.Append(_progressPath, AdminProgressFile.PercentLine(_index, _total, _operation, percent));
+    /// <summary>
+    /// Reporter for the output reader of the operation starting now (DISM prints a
+    /// percentage). It is bound to this operation, so output read late (after a kill)
+    /// is never attributed to the next one.
+    /// </summary>
+    public static Action<double> PercentReporter()
+    {
+        var path = _progressPath;
+        var index = _index;
+        var total = _total;
+        var operation = _operation;
+        return percent => AdminProgressFile.Append(path, AdminProgressFile.PercentLine(index, total, operation, percent));
+    }
 }

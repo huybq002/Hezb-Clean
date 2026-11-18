@@ -84,7 +84,8 @@ public sealed record ExecutionReport(
     int ActionsSkipped,
     int ActionsFailed,
     TimeSpan Duration,
-    IReadOnlyList<ExecutionStep> Steps);
+    IReadOnlyList<ExecutionStep> Steps,
+    bool Cancelled = false);
 
 public sealed class AppSettings
 {

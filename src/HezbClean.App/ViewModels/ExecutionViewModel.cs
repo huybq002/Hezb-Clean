@@ -259,8 +259,17 @@ public sealed class ExecutionViewModel : ObservableObject
         try
         {
             _report = await _executor.ExecuteAsync(plan, progress, cancellationToken);
-            Overall = 100;
-            AppendLog(LocalizationService.T("Exec.LogFinished"));
+            if (_report.Cancelled)
+            {
+                // Stopped: the report still lists what was cleaned before the stop.
+                AppendLog(LocalizationService.T("Exec.Cancelled"));
+            }
+            else
+            {
+                Overall = 100;
+                AppendLog(LocalizationService.T("Exec.LogFinished"));
+            }
+
             SyncSteps(_report);
         }
         catch (OperationCanceledException)
@@ -269,6 +278,17 @@ public sealed class ExecutionViewModel : ObservableObject
             foreach (var step in Steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Running))
             {
                 step.Status = StepStatus.Skipped;
+            }
+        }
+        catch (Exception exception)
+        {
+            // RunAsync is fire-and-forget: an error here would otherwise vanish and the run
+            // would look finished. Show it, log it, and mark what did not complete.
+            App.LogError(exception);
+            AppendLog(string.Format(LocalizationService.T("Exec.LogError"), exception.Message));
+            foreach (var step in Steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Running))
+            {
+                step.Status = StepStatus.Failed;
             }
         }
         finally

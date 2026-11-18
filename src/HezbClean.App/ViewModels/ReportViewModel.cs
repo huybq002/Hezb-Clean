@@ -88,7 +88,7 @@ public sealed class ReportViewModel : ObservableObject
         ActionsValueText = report.ActionsDone.ToString();
         SkippedText = report.ActionsSkipped.ToString();
         DurationText = $"{report.Duration.TotalSeconds:0}s";
-        StatusMessage = string.Empty;
+        StatusMessage = report.Cancelled ? LocalizationService.T("Report.StoppedNote") : string.Empty;
 
         OnPropertyChanged(nameof(FreedText));
         OnPropertyChanged(nameof(ActionsText));

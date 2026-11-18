@@ -132,6 +132,7 @@
     <sys:String x:Key="Exec.LogSkipped">Bỏ qua: {0}</sys:String>
     <sys:String x:Key="Exec.LogFinished">Đã kết thúc kế hoạch.</sys:String>
     <sys:String x:Key="Exec.Cancelled">Đã dừng theo yêu cầu.</sys:String>
+    <sys:String x:Key="Exec.LogError">Lỗi: {0}. Các bước còn lại chưa được thực hiện.</sys:String>
     <sys:String x:Key="Exec.DoneMessage">Đã xử lý</sys:String>
     <sys:String x:Key="Exec.SkipLockedMessage">Một số file đang được sử dụng</sys:String>
     <sys:String x:Key="Exec.SkipAdminMessage">Bỏ qua: cần helper admin (chưa bật).</sys:String>
@@ -145,6 +146,7 @@
 
     <sys:String x:Key="Report.Title">Báo cáo</sys:String>
     <sys:String x:Key="Report.Subtitle">Tổng kết lần dọn gần nhất.</sys:String>
+    <sys:String x:Key="Report.StoppedNote">Đã dừng dọn dẹp. Các bước chưa chạy được đánh dấu Bỏ qua.</sys:String>
     <sys:String x:Key="Report.Freed">Đã giải phóng</sys:String>
     <sys:String x:Key="Report.Actions">Hành động hoàn tất</sys:String>
     <sys:String x:Key="Report.Skipped">Bỏ qua</sys:String>

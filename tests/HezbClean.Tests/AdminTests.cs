@@ -208,7 +208,8 @@ public sealed class AdminTests
 
         foreach (var operation in new[] { AdminOperation.DiskCleanup, AdminOperation.DismCleanup })
         {
-            // No time limit: a timer must never kill DISM halfway through a component cleanup.
+            // No fixed time limit: a timer must never kill a cleanup halfway (cleanmgr has an
+            // activity watchdog in the helper instead).
             Assert.Equal(
                 AdminOperationRequest.NoTimeLimit,
                 captured!.Operations.Single(request => request.Operation == operation).TimeoutMinutes);
@@ -366,6 +367,128 @@ public sealed class AdminTests
 
             return Task.FromResult(new AdminJobResult(job.JobId, true, Array.Empty<AdminOperationResult>(), "ok"));
         }
+    }
+
+    [Fact]
+    public async Task Executor_StoppedRun_ReturnsReportOfWhatRan()
+    {
+        using var cts = new CancellationTokenSource();
+        var runner = new FakeAdminRunner(job =>
+        {
+            cts.Cancel(); // the user stops the run while the first step is working
+            return new AdminJobResult(job.JobId, true, Array.Empty<AdminOperationResult>(), "ok");
+        });
+
+        CleanupAction Windows(string id) => new(
+            id, "windows", "Act.Windows.Title", "Act.Windows.Detail",
+            123, SafetyLevel.Caution, true, "admin", Array.Empty<string>(), false);
+
+        var report = await new RealCleanupExecutor(RuleCatalog.Default, runner)
+            .ExecuteAsync(new CleanupPlan(new[] { Windows("windows"), Windows("windows-2") }), null, cts.Token);
+
+        Assert.True(report.Cancelled);
+        Assert.Equal(2, report.Steps.Count);
+        Assert.Equal(StepStatus.Skipped, report.Steps[1].Status);
+        Assert.Equal("Exec.Cancelled", report.Steps[1].MessageKey);
+    }
+
+    [Fact]
+    public async Task Executor_IgnoresLatePercentOfAnOperationThatEnded()
+    {
+        var windows = new CleanupAction(
+            "windows", "windows", "Act.Windows.Title", "Act.Windows.Detail",
+            123, SafetyLevel.Caution, true, "admin", Array.Empty<string>(), false);
+
+        var runner = new LatePercentRunner();
+        var updates = new List<ExecutionProgress>();
+        await new RealCleanupExecutor(RuleCatalog.Default, runner).ExecuteAsync(
+            new CleanupPlan(new[] { windows }),
+            new InlineProgress<ExecutionProgress>(update => { lock (updates) { updates.Add(update); } }),
+            CancellationToken.None);
+
+        var withPercent = updates.Where(update => update.SubStep is { Percent: not null }).ToList();
+        Assert.Single(withPercent);
+        Assert.Equal(50d, withPercent[0].SubStep!.Percent);
+    }
+
+    private sealed class LatePercentRunner : IAdminActionRunner
+    {
+        public Task<AdminJobResult> RunAsync(
+            AdminJob job,
+            CancellationToken cancellationToken,
+            IProgress<AdminOperationProgress>? progress = null)
+        {
+            var total = job.Operations.Count;
+            progress?.Report(new AdminOperationProgress(AdminOperation.DiskCleanup, 3, total, false, false, null, 50));
+            progress?.Report(new AdminOperationProgress(AdminOperation.DiskCleanup, 3, total, true, true, null));
+            // read after the operation ended: must not pull the progress back
+            progress?.Report(new AdminOperationProgress(AdminOperation.DiskCleanup, 3, total, false, false, null, 60));
+            return Task.FromResult(new AdminJobResult(job.JobId, true, Array.Empty<AdminOperationResult>(), "ok"));
+        }
+    }
+
+    [Fact]
+    public async Task ReadAllReportingPercent_ReportsASecondBarAfterTheFirstEnds()
+    {
+        var seen = new List<double>();
+        await ProcessTools.ReadAllReportingPercentAsync(
+            new StringReader("[ 0.0% ]\r[ 50.0% ]\r[ 100.0% ]\r\n[ 0.0% ]\r[ 40.0% ]\r[ 100.0% ]\r\n"), seen.Add);
+        Assert.Equal(new[] { 0d, 50d, 100d, 0d, 40d, 100d }, seen);
+    }
+
+    [Fact]
+    public void WaitForExitOrSignal_StopsWaitingWhenThereIsNoActivity()
+    {
+        using var process = StartLongProcess(30);
+        try
+        {
+            var outcome = ProcessTools.WaitForExitOrSignal(
+                process, null, null, TimeSpan.FromMilliseconds(100), activity: () => 42, idleLimit: TimeSpan.FromMilliseconds(600));
+            Assert.Equal(ProcessTools.WaitOutcome.Stalled, outcome);
+        }
+        finally
+        {
+            ProcessTools.TryKill(process);
+        }
+    }
+
+    [Fact]
+    public void WaitForExitOrSignal_KeepsWaitingWhileThereIsActivity()
+    {
+        using var process = StartLongProcess(3); // about 2 seconds
+        long counter = 0;
+        var outcome = ProcessTools.WaitForExitOrSignal(
+            process, null, null, TimeSpan.FromMilliseconds(100), activity: () => ++counter, idleLimit: TimeSpan.FromMilliseconds(300));
+        Assert.Equal(ProcessTools.WaitOutcome.Exited, outcome);
+    }
+
+    [Fact]
+    public void SampleActivity_GrowsWhileAProcessWorks()
+    {
+        var first = ProcessTools.SampleActivity(Environment.ProcessId);
+        var spin = System.Diagnostics.Stopwatch.StartNew();
+        var sink = 0d;
+        while (spin.ElapsedMilliseconds < 300)
+        {
+            sink += Math.Sqrt(spin.ElapsedTicks);
+        }
+
+        Assert.True(sink > 0);
+        Assert.True(ProcessTools.SampleActivity(Environment.ProcessId) > first);
+    }
+
+    [Fact]
+    public void DiskCleanupPreset_LeavesUserDataHandlersOut()
+    {
+        foreach (var name in new[] { "DownloadsFolder", "Recycle Bin", "Previous Installations",
+                     "Windows ESD installation files", "User file versions" })
+        {
+            Assert.DoesNotContain(name, HezbClean.Core.Cleanup.DiskCleanupPreset.SafeHandlers);
+        }
+
+        Assert.Contains("Temporary Files", HezbClean.Core.Cleanup.DiskCleanupPreset.SafeHandlers);
+        Assert.Equal("/sagerun:742", HezbClean.Core.Cleanup.DiskCleanupPreset.Arguments);
+        Assert.EndsWith("0742", HezbClean.Core.Cleanup.DiskCleanupPreset.ValueName);
     }
 
     [Fact]

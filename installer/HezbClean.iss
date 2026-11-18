@@ -71,10 +71,12 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Parameters: "--unregister-link-guard"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterLinkGuard"
 
 ; User data (%LOCALAPPDATA%\HezbClean) is removed in [Code] (CurUninstallStepChanged).
-; The "moved" folder holds files the user relocated with the app, so it is only
-; deleted when the user agrees.
 
 [Code]
+const
+  StillRunningMessage =
+    'Hezb Cleaner could not be closed. Close it from Task Manager (HezbClean.App, HezbClean.Elevated), then try again.';
+
 function DirHasEntries(const Dir: String): Boolean;
 var
   FindRec: TFindRec;
@@ -96,52 +98,55 @@ begin
   end;
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+// Deletes everything in Dir except the entry named Keep.
+procedure DeleteAllExcept(const Dir, Keep: String);
 var
-  Root, Moved: String;
-  KeepMoved: Boolean;
+  FindRec: TFindRec;
 begin
-  if CurUninstallStep <> usPostUninstall then
-    Exit;
-
-  Root := ExpandConstant('{localappdata}\HezbClean');
-  if not DirExists(Root) then
-    Exit;
-
-  Moved := Root + '\moved';
-  KeepMoved := False;
-  if DirHasEntries(Moved) then
+  if FindFirst(Dir + '\*', FindRec) then
   begin
-    // Silent uninstall never deletes files the user relocated.
-    KeepMoved := UninstallSilent or
-      (MsgBox(
-        'Hezb Cleaner also stores folders you moved with the app in:' + #13#10 + Moved + #13#10 + #13#10 +
-        'Delete them too? Choose No to keep these files.',
-        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO);
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (CompareText(FindRec.Name, Keep) <> 0) then
+        begin
+          if FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+            DelTree(Dir + '\' + FindRec.Name, True, True, True)
+          else
+            DeleteFile(Dir + '\' + FindRec.Name);
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
   end;
-
-  if KeepMoved then
-  begin
-    DelTree(Root + '\data', True, True, True);
-    DelTree(Root + '\logs', True, True, True);
-    DelTree(Root + '\temp', True, True, True);
-    DelTree(Root + '\reports', True, True, True);
-    DelTree(Root + '\jobs', True, True, True);
-    RemoveDir(Root);
-  end
-  else
-    DelTree(Root, True, True, True);
 end;
 
 // The app, its hidden admin helper (runs DISM during a Windows cleanup) and the link
 // launcher all load the runtime DLLs from the install folder. Windows then refuses to
-// replace them ("DeleteFile failed; code 5"), and the Restart Manager cannot close the
-// windowless elevated helper. Find anything running from the install folder and stop it
-// (with its child processes, e.g. DISM) before files are replaced.
+// replace or delete them ("DeleteFile failed; code 5"), and the Restart Manager cannot
+// close the windowless elevated helper. Find anything running from the install folder
+// and stop it (with its child processes, e.g. DISM) before files are replaced or removed.
+
+// Text for a single-quoted PowerShell string.
+function PsQuote(const Value: String): String;
+begin
+  Result := Value;
+  StringChangeEx(Result, '''', '''''', True);
+end;
 
 function InstallFolderProcessFilter: String;
 begin
-  Result := 'Get-Process | Where-Object { $_.Path -like ''' + ExpandConstant('{app}') + '\*'' }';
+  // A plain prefix comparison: no wildcards, so [ ] or ' in the path are safe. A process whose
+  // path cannot be read (the elevated helper seen from a non-elevated setup) is matched by name.
+  Result :=
+    '$d = ''' + PsQuote(AddBackslash(ExpandConstant('{app}'))) + '''; ' +
+    'Get-Process | Where-Object { ($_.Path -and $_.Path.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) -or ' +
+    '(-not $_.Path -and (''HezbClean.App'', ''HezbClean.Elevated'', ''HezbClean.Link'') -contains $_.ProcessName) }';
+end;
+
+function PowerShellExe: String;
+begin
+  Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
 end;
 
 function HezbCleanIsRunning: Boolean;
@@ -149,14 +154,33 @@ var
   ResultCode: Integer;
 begin
   Result := Exec(
-    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    PowerShellExe,
     '-NoProfile -NonInteractive -Command "if (@(' + InstallFolderProcessFilter + ').Count -gt 0) { exit 0 } else { exit 1 }"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+procedure StopHezbClean;
 var
   ResultCode: Integer;
+begin
+  Exec(
+    PowerShellExe,
+    '-NoProfile -NonInteractive -Command "' + InstallFolderProcessFilter + ' | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  // Give Windows a moment to release the file handles.
+  Sleep(1500);
+end;
+
+function NotClosedMessage: String;
+begin
+  Result := StillRunningMessage;
+  if not IsAdmin then
+    Result := Result + #13#10 + #13#10 +
+      'A cleanup running as administrator can only be stopped by an administrator: let it finish first.';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
 
@@ -179,14 +203,52 @@ begin
     end;
   end;
 
-  Exec(
-    ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -Command "' + InstallFolderProcessFilter + ' | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-
-  // Give Windows a moment to release the file handles.
-  Sleep(1500);
+  StopHezbClean;
 
   if HezbCleanIsRunning then
-    Result := 'Hezb Cleaner could not be closed. Close it from Task Manager (HezbClean.App, HezbClean.Elevated), then run Setup again.';
+    Result := NotClosedMessage;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Root, Moved: String;
+  KeepMoved: Boolean;
+begin
+  // Before files are removed: stop anything still running from the install folder
+  // (the user already confirmed the uninstall).
+  if CurUninstallStep = usUninstall then
+  begin
+    if HezbCleanIsRunning then
+    begin
+      StopHezbClean;
+      if HezbCleanIsRunning and not UninstallSilent then
+        MsgBox(NotClosedMessage, mbError, MB_OK);
+    end;
+    Exit;
+  end;
+
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+
+  // User data. The "moved" folder holds files the user relocated with the app, so it is
+  // only deleted when the user agrees, and never on a silent uninstall.
+  Root := ExpandConstant('{localappdata}\HezbClean');
+  if not DirExists(Root) then
+    Exit;
+
+  Moved := Root + '\moved';
+  KeepMoved := False;
+  if DirHasEntries(Moved) then
+  begin
+    KeepMoved := UninstallSilent or
+      (MsgBox(
+        'Hezb Cleaner also stores folders you moved with the app in:' + #13#10 + Moved + #13#10 + #13#10 +
+        'Delete them too? Choose No to keep these files.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO);
+  end;
+
+  if KeepMoved then
+    DeleteAllExcept(Root, 'moved')
+  else
+    DelTree(Root, True, True, True);
 end;
