@@ -247,6 +247,7 @@
     <sys:String x:Key="Warn.AppData">Review app data carefully before deleting.</sys:String>
     <sys:String x:Key="Warn.Admin">Requires the admin helper — not enabled yet; this action is skipped.</sys:String>
     <sys:String x:Key="Warn.Dism">DISM /ResetBase removes the ability to roll back Windows updates.</sys:String>
+    <sys:String x:Key="Warn.Hibernate">Turns hibernation off (also disables Fast Startup) to delete hiberfil.sys.</sys:String>
     <sys:String x:Key="Warn.Uninstall">The app will be removed from the machine.</sys:String>
     <sys:String x:Key="Act.UninstallStore.Detail">Remove the Store app (Remove-AppxPackage).</sys:String>
     <sys:String x:Key="Act.UninstallWin32.Detail">Run the app's own uninstaller.</sys:String>

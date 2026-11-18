@@ -350,16 +350,21 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 
     private AdminJob BuildWindowsAdminJob()
     {
-        return new AdminJob(
-            $"win-{DateTime.Now:yyyyMMdd-HHmmss}",
-            new AdminOperationRequest[]
-            {
-                new(AdminOperation.PowerCfgHibernateOff),
-                new(AdminOperation.DeleteWindowsLeftovers),
-                new(AdminOperation.DiskCleanup, TimeoutMinutes: _settings?.AdminDiskCleanupTimeoutMinutes),
-                new(AdminOperation.DismAnalyze, TimeoutMinutes: _settings?.AdminDismAnalyzeTimeoutMinutes),
-                new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: _settings?.AdminDismCleanupTimeoutMinutes)
-            });
+        // Turning hibernation off disables hibernate and fast startup; the
+        // "windows" category warns about it (Warn.Hibernate). Skip it when
+        // hibernation is already off.
+        var operations = new List<AdminOperationRequest>();
+        if (SystemPaths.HibernationEnabled)
+        {
+            operations.Add(new(AdminOperation.PowerCfgHibernateOff));
+        }
+
+        operations.Add(new(AdminOperation.DeleteWindowsLeftovers));
+        operations.Add(new(AdminOperation.DiskCleanup, TimeoutMinutes: _settings?.AdminDiskCleanupTimeoutMinutes));
+        operations.Add(new(AdminOperation.DismAnalyze, TimeoutMinutes: _settings?.AdminDismAnalyzeTimeoutMinutes));
+        operations.Add(new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: _settings?.AdminDismCleanupTimeoutMinutes));
+
+        return new AdminJob($"win-{DateTime.Now:yyyyMMdd-HHmmss}", operations);
     }
 
     private static long FreeBytesOnSystemDrive()

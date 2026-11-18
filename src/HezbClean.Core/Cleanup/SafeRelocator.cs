@@ -74,7 +74,26 @@ public static class SafeRelocator
 
             if (!junction.Success)
             {
-                return new MoveSummary(false, 0, "junction creation failed: " + (junction.Error ?? "unknown error"));
+                // Data already moved but the source path is now gone: put it
+                // back so the user does not lose the folder at its old location.
+                var junctionError = "junction creation failed: " + (junction.Error ?? "unknown error");
+                try
+                {
+                    if (!Directory.Exists(source))
+                    {
+                        Directory.Move(destinationDirectory, source);
+                        return new MoveSummary(false, 0, junctionError + " (move rolled back)");
+                    }
+                }
+                catch (Exception rollbackException)
+                {
+                    return new MoveSummary(
+                        false,
+                        0,
+                        $"{junctionError}; rollback failed, data is at {destinationDirectory}: {rollbackException.Message}");
+                }
+
+                return new MoveSummary(false, 0, junctionError);
             }
 
             return new MoveSummary(true, bytes, null);

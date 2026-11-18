@@ -247,6 +247,7 @@
     <sys:String x:Key="Warn.AppData">Kiểm tra kỹ dữ liệu app trước khi xóa.</sys:String>
     <sys:String x:Key="Warn.Admin">Cần helper admin — hiện chưa bật, mục này sẽ bị bỏ qua.</sys:String>
     <sys:String x:Key="Warn.Dism">DISM /ResetBase sẽ không thể rollback Windows Update.</sys:String>
+    <sys:String x:Key="Warn.Hibernate">Tắt chế độ ngủ đông (đồng thời tắt Fast Startup) để xóa hiberfil.sys.</sys:String>
     <sys:String x:Key="Warn.Uninstall">Ứng dụng sẽ bị gỡ khỏi máy.</sys:String>
     <sys:String x:Key="Act.UninstallStore.Detail">Gỡ ứng dụng Store (Remove-AppxPackage).</sys:String>
     <sys:String x:Key="Act.UninstallWin32.Detail">Chạy trình gỡ cài đặt của ứng dụng.</sys:String>
