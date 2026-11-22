@@ -11,6 +11,13 @@
     <sys:String x:Key="Nav.Dashboard">Tổng quan</sys:String>
     <sys:String x:Key="Nav.Scan">Quét</sys:String>
     <sys:String x:Key="Nav.Results">Kết quả</sys:String>
+    <sys:String x:Key="Nav.Move">Di chuyển</sys:String>
+    <sys:String x:Key="Move.Title">Di chuyển thư mục</sys:String>
+    <sys:String x:Key="Move.Subtitle">Chuyển các thư mục lớn của ổ đã quét sang vị trí khác; junction giữ đường dẫn cũ vẫn dùng được.</sys:String>
+    <sys:String x:Key="Move.NoScan">Chưa có kết quả quét. Hãy quét một ổ dữ liệu để liệt kê thư mục.</sys:String>
+    <sys:String x:Key="Move.Empty">Không có thư mục nào có thể di chuyển trên ổ đã quét.</sys:String>
+    <sys:String x:Key="Move.SelectAll">Chọn tất cả</sys:String>
+    <sys:String x:Key="Move.CreatePlan">Tạo kế hoạch di chuyển</sys:String>
     <sys:String x:Key="Nav.Plan">Kế hoạch</sys:String>
     <sys:String x:Key="Nav.Report">Báo cáo</sys:String>
     <sys:String x:Key="Nav.Settings">Cài đặt</sys:String>

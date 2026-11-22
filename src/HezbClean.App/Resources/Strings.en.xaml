@@ -11,6 +11,13 @@
     <sys:String x:Key="Nav.Dashboard">Overview</sys:String>
     <sys:String x:Key="Nav.Scan">Scan</sys:String>
     <sys:String x:Key="Nav.Results">Results</sys:String>
+    <sys:String x:Key="Nav.Move">Move</sys:String>
+    <sys:String x:Key="Move.Title">Move folders</sys:String>
+    <sys:String x:Key="Move.Subtitle">Move large folders of the scanned drive to another location; a junction keeps the old path working.</sys:String>
+    <sys:String x:Key="Move.NoScan">No scan results yet. Run a scan on a data drive to list its folders.</sys:String>
+    <sys:String x:Key="Move.Empty">No movable folders found on the scanned drive.</sys:String>
+    <sys:String x:Key="Move.SelectAll">Select all</sys:String>
+    <sys:String x:Key="Move.CreatePlan">Create move plan</sys:String>
     <sys:String x:Key="Nav.Plan">Plan</sys:String>
     <sys:String x:Key="Nav.Report">Report</sys:String>
     <sys:String x:Key="Nav.Settings">Settings</sys:String>

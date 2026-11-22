@@ -48,6 +48,7 @@ public sealed class MainViewModel : ObservableObject
             new("Dashboard", "\uE80F"),
             new("Scan", "\uE721"),
             new("Results", "\uE8FD"),
+            new("Move", "\uE8DE"),
             new("Plan", "\uE73E"),
             new("Report", "\uE8A5"),
             new("Security", "\uE83D"),
@@ -103,6 +104,7 @@ public sealed class MainViewModel : ObservableObject
     private DashboardViewModel DashboardVM { get; set; } = null!;
     private ScanViewModel ScanVM { get; set; } = null!;
     private ResultsViewModel ResultsVM { get; set; } = null!;
+    private MoveViewModel MoveVM { get; set; } = null!;
     private CategoryDetailViewModel DetailVM { get; set; } = null!;
     private CleanupPlanViewModel PlanVM { get; set; } = null!;
     private ExecutionViewModel ExecVM { get; set; } = null!;
@@ -119,6 +121,9 @@ public sealed class MainViewModel : ObservableObject
                 break;
             case "results":
                 ShowScreen("Results");
+                break;
+            case "move":
+                ShowScreen("Move");
                 break;
             case "details":
                 if (!ResultsVM.HasData)
@@ -160,7 +165,7 @@ public sealed class MainViewModel : ObservableObject
                 IsDemo = false;
                 PlanVM.Load(selected, false);
                 ExecVM.Start(new CleanupPlan(
-                    CleanupPlanner.CreateActions(selected, false, RuleCatalog.Default, ResultsVM.MoveDestinationRoot)));
+                    CleanupPlanner.CreateActions(selected, false, RuleCatalog.Default)));
                 ShowScreen("Execution");
                 break;
             case "report":
@@ -202,6 +207,7 @@ public sealed class MainViewModel : ObservableObject
             ScanLog.Write(result);
             DashboardVM.UpdateFromScan(result);
             ResultsVM.Load(result);
+            MoveVM.Load(result);
             IsDemo = result.IsPreview;
 
             if (_openPlanAfterScan)
@@ -217,7 +223,15 @@ public sealed class MainViewModel : ObservableObject
             }
         };
 
-        ResultsVM = new ResultsViewModel(_settings.RelocateRoot);
+        MoveVM = new MoveViewModel(_settings.RelocateRoot);
+        MoveVM.CreatePlanRequested += (actions, isPreview) =>
+        {
+            PlanVM.LoadActions(actions);
+            IsDemo = isPreview;
+            ShowScreen("Plan");
+        };
+
+        ResultsVM = new ResultsViewModel();
         ResultsVM.DetailsRequested += row =>
         {
             DetailVM.Load(row.Category, ResultsVM.IsPreview);
@@ -246,7 +260,7 @@ public sealed class MainViewModel : ObservableObject
                             item.Path,
                             item.SizeBytes,
                             preview,
-                            ResultsVM.MoveDestinationRoot,
+                            MoveVM.DestinationRoot,
                             RuleCatalog.Default) is { } moveAction)
                     {
                         actions.Add(moveAction);
@@ -282,7 +296,7 @@ public sealed class MainViewModel : ObservableObject
                 item.Path,
                 item.SizeBytes,
                 ResultsVM.IsPreview,
-                ResultsVM.MoveDestinationRoot,
+                MoveVM.DestinationRoot,
                 RuleCatalog.Default);
 
             if (action is null)
@@ -335,6 +349,7 @@ public sealed class MainViewModel : ObservableObject
         {
             "Scan" => ScanVM,
             "Results" => ResultsVM,
+            "Move" => MoveVM,
             "Plan" => PlanVM,
             "Report" => ReportVM,
             "Settings" => SettingsVM,
@@ -469,6 +484,7 @@ public sealed class MainViewModel : ObservableObject
             }
 
             ResultsVM.Load(result);
+            MoveVM.Load(result);
             IsDemo = false;
         }
         catch
