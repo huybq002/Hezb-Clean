@@ -52,21 +52,12 @@ public static class SafeRelocator
             // Past this point the data is being moved. Cancelling midway would
             // leave the folder split between both locations or moved without a
             // junction, so the move and the junction always run to completion.
-            if (sameVolume)
+            if (!sameVolume)
             {
-                Directory.Move(source, destinationDirectory);
+                return await RelocateAcrossVolumesAsync(source, destinationDirectory, bytes).ConfigureAwait(false);
             }
-            else
-            {
-                var robocopy = await RunProcessAsync(
-                    "robocopy",
-                    $"\"{source}\" \"{destinationDirectory}\" /E /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS").ConfigureAwait(false);
 
-                if (!robocopy.Success || Directory.Exists(source))
-                {
-                    return new MoveSummary(false, 0, robocopy.Error ?? "robocopy failed");
-                }
-            }
+            Directory.Move(source, destinationDirectory);
 
             var junction = await RunProcessAsync(
                 "cmd.exe",
@@ -101,6 +92,106 @@ public static class SafeRelocator
         catch (Exception exception)
         {
             return new MoveSummary(false, 0, exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Copy first, verify, then swap: the source is only touched once a complete
+    /// copy exists, so any failure leaves the original folder intact.
+    /// </summary>
+    internal static async Task<MoveSummary> RelocateAcrossVolumesAsync(string source, string destination, long bytes)
+    {
+        var copy = await RunProcessAsync(
+            "robocopy",
+            $"\"{source}\" \"{destination}\" /E /R:1 /W:1 /NFL /NDL /NJH /NJS").ConfigureAwait(false);
+
+        if (!copy.Success)
+        {
+            var partial = TryDeleteDirectory(destination);
+            return new MoveSummary(
+                false,
+                0,
+                $"copy failed, source left unchanged{(partial ? string.Empty : $"; partial copy remains at {destination}")}: {copy.Error ?? "robocopy failed"}");
+        }
+
+        long copied;
+        try
+        {
+            copied = FastScanner.Measure(destination, CancellationToken.None).Bytes;
+        }
+        catch (Exception exception)
+        {
+            TryDeleteDirectory(destination);
+            return new MoveSummary(false, 0, "copy could not be verified, source left unchanged: " + exception.Message);
+        }
+
+        if (copied < bytes)
+        {
+            TryDeleteDirectory(destination);
+            return new MoveSummary(false, 0, "copy incomplete, source left unchanged");
+        }
+
+        // Renaming the source is atomic and fails (leaving it intact) when files
+        // are locked; only then is the junction created and the old data removed.
+        var backup = source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".hezb-old";
+        try
+        {
+            if (Directory.Exists(backup) || File.Exists(backup))
+            {
+                TryDeleteDirectory(destination);
+                return new MoveSummary(false, 0, "leftover backup folder exists: " + backup);
+            }
+
+            Directory.Move(source, backup);
+        }
+        catch (Exception exception)
+        {
+            TryDeleteDirectory(destination);
+            return new MoveSummary(false, 0, "source is in use, left unchanged: " + exception.Message);
+        }
+
+        var junction = await RunProcessAsync(
+            "cmd.exe",
+            $"/c mklink /J \"{source}\" \"{destination}\"").ConfigureAwait(false);
+
+        if (!junction.Success)
+        {
+            var error = "junction creation failed: " + (junction.Error ?? "unknown error");
+            try
+            {
+                if (!Directory.Exists(source))
+                {
+                    Directory.Move(backup, source);
+                    TryDeleteDirectory(destination);
+                    return new MoveSummary(false, 0, error + " (move rolled back)");
+                }
+            }
+            catch (Exception rollbackException)
+            {
+                return new MoveSummary(false, 0, $"{error}; rollback failed, data is at {backup} and {destination}: {rollbackException.Message}");
+            }
+
+            return new MoveSummary(false, 0, error);
+        }
+
+        var cleaned = TryDeleteDirectory(backup);
+        return new MoveSummary(true, bytes, cleaned ? null : $"moved, but old copy remains at {backup}");
+    }
+
+    private static bool TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, true);
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

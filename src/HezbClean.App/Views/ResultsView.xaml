@@ -190,6 +190,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" Margin="0,0,0,10"
@@ -209,14 +210,14 @@
                         Style="{StaticResource GhostButton}" Margin="8,0,0,0" />
             </Grid>
 
-            <TextBlock Grid.Row="0" Text="{DynamicResource Results.MoveDestinationInvalid}"
+            <TextBlock Grid.Row="1" Text="{DynamicResource Results.MoveDestinationInvalid}"
                        Style="{StaticResource Muted}"
                        Foreground="{DynamicResource RedBrush}"
                        Margin="0,0,0,10"
                        HorizontalAlignment="Left"
                        Visibility="{Binding MoveDestinationValid, Converter={StaticResource InverseBoolToVisibility}}" />
 
-            <Grid Grid.Row="1">
+            <Grid Grid.Row="2">
                 <StackPanel Orientation="Horizontal">
                     <Button Content="{DynamicResource Results.SelectSafe}" Command="{Binding SelectSafeCommand}"
                             Style="{StaticResource GhostButton}" />
