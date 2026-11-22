@@ -246,7 +246,7 @@
     <sys:String x:Key="Act.Target.Detail">Delete the contents of the selected folder (keeps the folder itself).</sys:String>
     <sys:String x:Key="Act.Move.Detail">Move the folder to the destination drive and create a junction at the old location.</sys:String>
     <sys:String x:Key="Exec.MoveFailedMessage">Move failed.</sys:String>
-    <sys:String x:Key="Warn.Move">Data is moved to another drive; the old path keeps working via a junction.</sys:String>
+    <sys:String x:Key="Warn.Move">Data is moved to another drive; the old path keeps working via a junction. Close the program that uses the folder first. Programs and system folders are refused.</sys:String>
 
     <sys:String x:Key="Warn.Browser">Browsers are closed during cleanup and reopened afterwards.</sys:String>
     <sys:String x:Key="Warn.Docker">All images, containers and volumes will be lost.</sys:String>

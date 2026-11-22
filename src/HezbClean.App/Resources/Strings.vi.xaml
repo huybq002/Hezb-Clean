@@ -246,7 +246,7 @@
     <sys:String x:Key="Act.Target.Detail">Xóa nội dung của thư mục đã chọn (giữ thư mục gốc).</sys:String>
     <sys:String x:Key="Act.Move.Detail">Di chuyển thư mục sang ổ đích và tạo junction tại vị trí cũ.</sys:String>
     <sys:String x:Key="Exec.MoveFailedMessage">Di chuyển thất bại.</sys:String>
-    <sys:String x:Key="Warn.Move">Dữ liệu được chuyển sang ổ khác; vị trí cũ vẫn dùng được qua junction.</sys:String>
+    <sys:String x:Key="Warn.Move">Dữ liệu được chuyển sang ổ khác; vị trí cũ vẫn dùng được qua junction. Hãy đóng chương trình đang dùng thư mục này trước. Thư mục hệ thống và chương trình sẽ bị từ chối.</sys:String>
 
     <sys:String x:Key="Warn.Browser">Trình duyệt sẽ được đóng trong lúc dọn và mở lại sau đó.</sys:String>
     <sys:String x:Key="Warn.Docker">Toàn bộ images, containers và volumes sẽ mất.</sys:String>
