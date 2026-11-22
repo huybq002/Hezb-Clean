@@ -234,16 +234,31 @@ public sealed class ExecutionViewModel : ObservableObject
         {
             _report = await _executor.ExecuteAsync(plan, progress, cancellationToken);
             Overall = 100;
-            AppendLog(LocalizationService.T("Exec.LogFinished"));
+            AppendLog(LocalizationService.T(cancellationToken.IsCancellationRequested ? "Exec.Cancelled" : "Exec.LogFinished"));
             SyncSteps(_report);
         }
         catch (OperationCanceledException)
         {
+            // Cancelled before the executor produced its own report: build a
+            // partial one from the steps finished so far.
             AppendLog(LocalizationService.T("Exec.Cancelled"));
             foreach (var step in Steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Running))
             {
                 step.Status = StepStatus.Skipped;
             }
+
+            _report = BuildPartialReport(plan);
+        }
+        catch (Exception exception)
+        {
+            AppendLog(exception.Message);
+            foreach (var step in Steps.Where(s => s.Status is StepStatus.Pending or StepStatus.Running))
+            {
+                step.Status = StepStatus.Failed;
+                step.MessageText = exception.Message;
+            }
+
+            _report = BuildPartialReport(plan);
         }
         finally
         {
@@ -254,6 +269,34 @@ public sealed class ExecutionViewModel : ObservableObject
             DurationText = _stopwatch.Elapsed.ToString(@"mm\:ss");
             (ViewReportCommand as RelayCommand)?.RaiseCanExecuteChanged();
         }
+    }
+
+    private ExecutionReport BuildPartialReport(CleanupPlan plan)
+    {
+        // Freed bytes are the estimates of the steps that finished (the executor
+        // did not hand back exact figures).
+        var steps = plan.Actions
+            .Select(action =>
+            {
+                var row = Steps.FirstOrDefault(candidate => candidate.ActionId == action.Id);
+                return new ExecutionStep(
+                    action.Id,
+                    action.TitleKey,
+                    action.EstimatedBytes,
+                    row?.Status ?? StepStatus.Skipped,
+                    row?.MessageKey,
+                    row?.MessageText);
+            })
+            .ToList();
+        var freed = steps.Where(step => step.Status == StepStatus.Done).Sum(step => step.Bytes);
+
+        return new ExecutionReport(
+            freed,
+            steps.Count(step => step.Status == StepStatus.Done),
+            steps.Count(step => step.Status == StepStatus.Skipped),
+            steps.Count(step => step.Status == StepStatus.Failed),
+            _stopwatch.Elapsed,
+            steps);
     }
 
     private void Cancel()

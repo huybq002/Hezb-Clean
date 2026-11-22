@@ -11,6 +11,13 @@
     <sys:String x:Key="Nav.Dashboard">Overview</sys:String>
     <sys:String x:Key="Nav.Scan">Scan</sys:String>
     <sys:String x:Key="Nav.Results">Results</sys:String>
+    <sys:String x:Key="Nav.Move">Move</sys:String>
+    <sys:String x:Key="Move.Title">Move folders</sys:String>
+    <sys:String x:Key="Move.Subtitle">Move large folders of the scanned drive to another location; a junction keeps the old path working.</sys:String>
+    <sys:String x:Key="Move.NoScan">No scan results yet. Run a scan on a data drive to list its folders.</sys:String>
+    <sys:String x:Key="Move.Empty">No movable folders found on the scanned drive.</sys:String>
+    <sys:String x:Key="Move.SelectAll">Select all</sys:String>
+    <sys:String x:Key="Move.CreatePlan">Create move plan</sys:String>
     <sys:String x:Key="Nav.Plan">Plan</sys:String>
     <sys:String x:Key="Nav.Report">Report</sys:String>
     <sys:String x:Key="Nav.Settings">Settings</sys:String>
@@ -239,7 +246,7 @@
     <sys:String x:Key="Act.Target.Detail">Delete the contents of the selected folder (keeps the folder itself).</sys:String>
     <sys:String x:Key="Act.Move.Detail">Move the folder to the destination drive and create a junction at the old location.</sys:String>
     <sys:String x:Key="Exec.MoveFailedMessage">Move failed.</sys:String>
-    <sys:String x:Key="Warn.Move">Data is moved to another drive; the old path keeps working via a junction.</sys:String>
+    <sys:String x:Key="Warn.Move">Data is moved to another drive; the old path keeps working via a junction. Close the program that uses the folder first. Programs and system folders are refused.</sys:String>
 
     <sys:String x:Key="Warn.Browser">Browsers are closed during cleanup and reopened afterwards.</sys:String>
     <sys:String x:Key="Warn.Docker">All images, containers and volumes will be lost.</sys:String>
@@ -247,6 +254,7 @@
     <sys:String x:Key="Warn.AppData">Review app data carefully before deleting.</sys:String>
     <sys:String x:Key="Warn.Admin">Requires the admin helper — not enabled yet; this action is skipped.</sys:String>
     <sys:String x:Key="Warn.Dism">DISM /ResetBase removes the ability to roll back Windows updates.</sys:String>
+    <sys:String x:Key="Warn.Hibernate">Turns hibernation off (also disables Fast Startup) to delete hiberfil.sys.</sys:String>
     <sys:String x:Key="Warn.Uninstall">The app will be removed from the machine.</sys:String>
     <sys:String x:Key="Act.UninstallStore.Detail">Remove the Store app (Remove-AppxPackage).</sys:String>
     <sys:String x:Key="Act.UninstallWin32.Detail">Run the app's own uninstaller.</sys:String>

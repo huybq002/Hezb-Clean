@@ -32,8 +32,20 @@ public sealed class SettingsService
 
     public void Save(AppSettings settings)
     {
-        AppPaths.EnsureCreated();
-        var json = JsonSerializer.Serialize(settings, Options);
-        File.WriteAllText(AppPaths.SettingsFile, json);
+        try
+        {
+            AppPaths.EnsureCreated();
+            var json = JsonSerializer.Serialize(settings, Options);
+
+            // Write to a temp file then swap, so a crash mid-write cannot
+            // leave a truncated settings.json.
+            var temp = AppPaths.SettingsFile + ".tmp";
+            File.WriteAllText(temp, json);
+            File.Move(temp, AppPaths.SettingsFile, overwrite: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // losing a settings write must not crash the app
+        }
     }
 }
