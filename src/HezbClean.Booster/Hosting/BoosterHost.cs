@@ -6,7 +6,11 @@ using HezbClean.Booster.Core.Hardware;
 using HezbClean.Booster.Core.Journal;
 using HezbClean.Booster.Core.Tweaks;
 using HezbClean.Booster.Hardware;
+using HezbClean.Booster.Core.Network;
+using HezbClean.Booster.Core.Processes;
+using HezbClean.Booster.Platform.Network;
 using HezbClean.Booster.Platform.Power;
+using HezbClean.Booster.Platform.Processes;
 using HezbClean.Booster.Platform.Tweaks;
 using HezbClean.Booster.Platform.Users;
 
@@ -28,6 +32,8 @@ public sealed class BoosterHost : IDisposable
     private readonly BoostEngine _engine;
     private readonly StandbyPurgeTweak _standby;
     private readonly OemToolDetector _oem = new();
+    private readonly PingMonitor _ping = new(TimeProvider.System);
+    private readonly WlanScanTweak _wlanScan;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly Dictionary<int, GameEntry> _tracked = new();
     private Timer? _timer;
@@ -44,6 +50,9 @@ public sealed class BoosterHost : IDisposable
         var journal = new FileJournal(Path.Combine(_dir, "journal.json"));
         var power = new PowerApi();
         _standby = new StandbyPurgeTweak(TimeProvider.System, new FileLogger<StandbyPurgeTweak>(logPath));
+        _wlanScan = new WlanScanTweak(new FileLogger<WlanScanTweak>(logPath));
+        var rules = ProcessRules.LoadEmbedded();
+        var snapshots = new ProcessSnapshotProvider();
         _tweaks =
         [
             new PowerModeTweak(power, _oem, new FileLogger<PowerModeTweak>(logPath)),
@@ -51,12 +60,23 @@ public sealed class BoosterHost : IDisposable
             new WifiPowerTweak(power, new FileLogger<WifiPowerTweak>(logPath)),
             _standby,
             new GameDvrTweak(_user, new FileLogger<GameDvrTweak>(logPath)),
+            _wlanScan,
+            new DeliveryOptimizationTweak(new FileLogger<DeliveryOptimizationTweak>(logPath)),
+            new BackgroundProcessTweak(BackgroundMode.Deprioritize, rules, snapshots, _watcher, new FileLogger<BackgroundProcessTweak>(logPath)),
+            new BackgroundProcessTweak(BackgroundMode.AutoClose, rules, snapshots, _watcher, new FileLogger<BackgroundProcessTweak>(logPath)),
         ];
         _gameTweaks = [new IfeoPriorityTweak()];
         _engine = new BoostEngine(_tweaks, _gameTweaks, journal, _watcher,
             () => new TweakContext(_hardware, _settings, [], _user.GetSid()),
             TimeProvider.System, new FileLogger<BoostEngine>(logPath));
-        _engine.StatusChanged += (_, status) => StatusChanged?.Invoke(status);
+        Refresh = new RefreshService(_watcher, () => _user.GetSid());
+        _engine.StatusChanged += (_, status) =>
+        {
+            // Ping only while boosting, and only when the user did not turn it off.
+            if (status.State != EngineState.Idle && _settings.PingEnabled) _ping.Start(_settings.PingTarget);
+            else _ping.Stop();
+            StatusChanged?.Invoke(status);
+        };
     }
 
     /// <summary>Raised on a worker thread; marshal to the UI thread before touching bindings.</summary>
@@ -74,7 +94,16 @@ public sealed class BoosterHost : IDisposable
         }
     }
 
+    /// <summary>One-shot "feel like a restart" cleanup.</summary>
+    public RefreshService Refresh { get; }
+
     public bool IsInitialized => _initialized;
+
+    /// <summary>Ping to the default gateway (Wi-Fi health); null samples until a boost runs.</summary>
+    public PingSummary Gateway => _ping.Gateway;
+
+    /// <summary>Ping to the configured internet target.</summary>
+    public PingSummary Target => _ping.Target;
     public EngineStatus Status => _engine.Status;
     public Settings Settings => _settings;
     public HardwareProfile Hardware => _hardware;
@@ -97,6 +126,8 @@ public sealed class BoosterHost : IDisposable
             // Persistent registry changes are opt-in inside Hezb Clean: nothing is rewritten
             // silently the first time the app starts.
             defaults.TweakEnabled["boost.gamedvr"] = false;
+            // Closing apps can interrupt a call or a download, so it stays opt-in.
+            defaults.TweakEnabled["boost.autoclose"] = false;
             return defaults;
         });
         _store.Save(_settings);
@@ -173,12 +204,18 @@ public sealed class BoosterHost : IDisposable
         _timer = null;
         if (!_initialized) return;
         try { await _engine.RestoreAllSessionAsync(CancellationToken.None).ConfigureAwait(false); }
-        finally { _standby.Dispose(); }
+        finally
+        {
+            _ping.Stop();
+            _wlanScan.Dispose();
+            _standby.Dispose();
+        }
     }
 
     public void Dispose()
     {
         _timer?.Dispose();
+        _ping.Dispose();
         _pollGate.Dispose();
     }
 

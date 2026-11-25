@@ -2,7 +2,9 @@ namespace HezbClean.App.ViewModels;
 
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using System.Windows.Threading;
 using HezbClean.App.Infrastructure;
+using HezbClean.Booster.Hosting;
 using HezbClean.Core.Models;
 
 public sealed class DashboardViewModel : ObservableObject
@@ -21,6 +23,7 @@ public sealed class DashboardViewModel : ObservableObject
         QuickWins = new ObservableCollection<QuickWinViewModel>();
 
         ScanNowCommand = new RelayCommand(() => ScanRequested?.Invoke());
+        BoostCommand = new RelayCommand(() => BoostRequested?.Invoke());
         ViewAllCommand = new RelayCommand(() => ViewAllRequested?.Invoke());
         OpenCategoryCommand = new RelayCommand(parameter =>
         {
@@ -32,6 +35,7 @@ public sealed class DashboardViewModel : ObservableObject
     }
 
     public event Action? ScanRequested;
+    public event Action? BoostRequested;
     public event Action? ViewAllRequested;
     public event Action<string>? OpenCategoryRequested;
 
@@ -54,6 +58,8 @@ public sealed class DashboardViewModel : ObservableObject
                 OnPropertyChanged(nameof(UsedPercent));
                 OnPropertyChanged(nameof(UsedPercentText));
                 OnPropertyChanged(nameof(DriveLabel));
+                OnPropertyChanged(nameof(FreeOfTotalText));
+                OnPropertyChanged(nameof(UsedFraction));
             }
         }
     }
@@ -63,9 +69,57 @@ public sealed class DashboardViewModel : ObservableObject
     public string TotalText => Formatting.Size(SelectedDrive.TotalBytes);
     public string UsedText => Formatting.Size(SelectedDrive.UsedBytes);
     public double UsedPercent => Math.Round(SelectedDrive.UsedPercent, 1);
+    public double UsedFraction => Math.Clamp(SelectedDrive.UsedPercent / 100, 0, 1);
     public string UsedPercentText => $"{UsedPercent:0.#}%";
     public string RecoverableText => Formatting.Size(_recoverableBytes);
     public string LastScanText => _lastScanText;
+
+    // ---- live machine readings for the overview gauge badges ----
+    private readonly SystemMetrics _metrics = new();
+    private DispatcherTimer? _timer;
+    private string _cpuText = "—";
+    private string _ramText = "—";
+    private string _ramSub = string.Empty;
+
+    public string CpuText { get => _cpuText; private set => SetProperty(ref _cpuText, value); }
+    public string RamText { get => _ramText; private set => SetProperty(ref _ramText, value); }
+    public string RamSub { get => _ramSub; private set => SetProperty(ref _ramSub, value); }
+
+    /// <summary>Gauge glows once a scan found something to reclaim.</summary>
+    public bool HasScan => _recoverableBytes > 0;
+
+    public string FreeOfTotalText => string.Format(LocalizationService.T("Dash.FreeOfTotal"), FreeText, TotalText);
+
+    public void StartMetrics()
+    {
+        if (_timer is not null)
+        {
+            return;
+        }
+
+        UpdateMetrics();
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
+        _timer.Tick += (_, _) => UpdateMetrics();
+        _timer.Start();
+    }
+
+    public void StopMetrics()
+    {
+        _timer?.Stop();
+        _timer = null;
+    }
+
+    private void UpdateMetrics()
+    {
+        var sample = _metrics.Sample();
+        CpuText = string.Format(LocalizationService.T("Booster.CpuLoad"), sample.CpuPercent.ToString("0"));
+        var usedMb = Math.Max(0, sample.TotalMb - sample.AvailableMb);
+        RamText = string.Format(LocalizationService.T("Dash.RamUsed"),
+            (usedMb / 1024).ToString("0.0"), (sample.TotalMb / 1024).ToString("0.0"));
+        RamSub = sample.TotalMb > 0
+            ? string.Format(LocalizationService.T("Dash.RamPercent"), (usedMb / sample.TotalMb * 100).ToString("0"))
+            : string.Empty;
+    }
 
     public void UpdateFromScan(ScanResult result)
     {
@@ -85,9 +139,11 @@ public sealed class DashboardViewModel : ObservableObject
         _lastScanText = string.Format(LocalizationService.T("Dash.LastScanAt"), result.FinishedAt.ToString("HH:mm"));
         OnPropertyChanged(nameof(RecoverableText));
         OnPropertyChanged(nameof(LastScanText));
+        OnPropertyChanged(nameof(HasScan));
     }
 
     public ICommand ScanNowCommand { get; }
+    public ICommand BoostCommand { get; }
     public ICommand ViewAllCommand { get; }
     public ICommand OpenCategoryCommand { get; }
 }

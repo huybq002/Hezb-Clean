@@ -3,80 +3,87 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ctl="clr-namespace:HezbClean.App.Controls"
              mc:Ignorable="d">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,2,0">
-            <Border CornerRadius="20" Padding="26" Background="{DynamicResource HeroGradientBrush}">
-                <StackPanel>
-                    <Grid>
-                        <StackPanel Margin="0,0,240,0">
-                            <TextBlock Text="{DynamicResource Dash.HeroTitle}" Foreground="White"
-                                       FontSize="23" FontWeight="SemiBold" />
-                            <TextBlock Text="{DynamicResource Dash.HeroBody}" Foreground="#CCFFFFFF"
-                                       FontSize="12.5" Margin="0,6,0,0" TextWrapping="Wrap" />
+            <Border Style="{StaticResource Card}" Padding="28,22,28,26">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <StackPanel HorizontalAlignment="Center" Margin="170,0">
+                            <TextBlock Text="{DynamicResource Dash.HeroTitle}" FontSize="24" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock Text="{DynamicResource Dash.HeroBody}" Style="{StaticResource Muted}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                       Margin="0,4,0,0" MaxWidth="560" />
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
-                            <TextBlock Text="{DynamicResource Dash.Drive}" Foreground="#B3FFFFFF"
-                                       FontSize="10.5" FontWeight="SemiBold" />
-                            <ComboBox Width="210" Height="34" Margin="0,5,0,0"
+                            <TextBlock Text="{DynamicResource Dash.Drive}" Style="{StaticResource Tiny}" FontWeight="SemiBold" />
+                            <ComboBox Width="170" Height="34" Margin="0,4,0,0"
                                       ItemsSource="{Binding Drives}"
                                       SelectedItem="{Binding SelectedDrive, Mode=TwoWay}"
                                       DisplayMemberPath="Label" />
                         </StackPanel>
                     </Grid>
 
-                    <StackPanel Margin="0,24,0,0">
-                        <TextBlock Text="{DynamicResource Dash.FreeSpace}" Foreground="#B3FFFFFF"
-                                   FontSize="11.5" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding FreeText}" Foreground="White" FontSize="40"
-                                   FontWeight="Bold" Margin="0,2,0,0" />
-                        <ProgressBar Style="{StaticResource SlimProgress}" Height="8"
-                                     Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100"
-                                     Background="#33FFFFFF" Foreground="White"
-                                     Margin="0,10,0,0" Width="460" HorizontalAlignment="Left" />
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="{DynamicResource Dash.UsedSpace}" Foreground="#B3FFFFFF" FontSize="11.5" />
-                            <TextBlock Text=" " />
-                            <TextBlock Text="{Binding UsedText}" Foreground="White" FontSize="11.5" />
-                            <TextBlock Text=" / " Foreground="#B3FFFFFF" FontSize="11.5" />
-                            <TextBlock Text="{Binding TotalText}" Foreground="White" FontSize="11.5" />
-                            <TextBlock Text="  ·  " Foreground="#B3FFFFFF" FontSize="11.5" />
-                            <TextBlock Text="{Binding UsedPercentText}" Foreground="White" FontSize="11.5" />
-                        </StackPanel>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+                    <Grid Grid.Row="1" Margin="0,14,0,8" MinHeight="330">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="200" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MinWidth="200" />
+                        </Grid.ColumnDefinitions>
 
-            <Grid Margin="0,16,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
-                    <ColumnDefinition />
-                    <ColumnDefinition />
-                </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Dash.Recoverable}" Style="{StaticResource Muted}" />
-                        <TextBlock Text="{Binding RecoverableText}" Style="{StaticResource Metric}" Margin="0,4,0,0" />
-                        <TextBlock Text="{DynamicResource Dash.QuickWinsSub}" Style="{StaticResource Tiny}"
-                                   TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,-6,0">
+                            <ctl:StatBadge Label="{DynamicResource Dash.Recoverable}" Glyph="CLEAN"
+                                           Value="{Binding RecoverableText}" Sub="{Binding LastScanText}"
+                                           Margin="0,0,24,28" />
+                            <ctl:StatBadge Label="CPU" Glyph="CPU" Value="{Binding CpuText}"
+                                           Sub="{DynamicResource Booster.CpuSub}" Margin="24,0,0,0" />
+                        </StackPanel>
+
+                        <Grid Grid.Column="1" Width="360" Height="360">
+                            <ctl:BoostGauge x:Name="Gauge" Progress="{Binding UsedFraction}"
+                                            IsBoosting="{Binding HasScan}" TargetGain="{Binding UsedPercent}" />
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding ShownGain, ElementName=Gauge, StringFormat={}{0:0}%}"
+                                           FontSize="54" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource Dash.UsedSpace}" Style="{StaticResource Muted}"
+                                           HorizontalAlignment="Center" />
+                                <Border Style="{StaticResource Divider}" Width="120" Margin="0,12,0,8" />
+                                <TextBlock Text="{Binding FreeText}" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource Dash.FreeSpace}" Style="{StaticResource Tiny}"
+                                           HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="-6,0,0,0">
+                            <ctl:StatBadge IsRight="True" Label="RAM" Glyph="RAM" Value="{Binding RamText}"
+                                           Sub="{Binding RamSub}" Margin="24,0,0,28" />
+                            <ctl:StatBadge IsRight="True" Label="{DynamicResource Dash.Drive}" Glyph="DISK"
+                                           Value="{Binding DriveLabel}" Sub="{Binding FreeOfTotalText}"
+                                           Margin="0,0,24,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Content="{DynamicResource Dash.Boost}" Command="{Binding BoostCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" />
+                        <Button Content="{DynamicResource Dash.ScanNow}" Command="{Binding ScanNowCommand}"
+                                Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,12,0">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Dash.LastScan}" Style="{StaticResource Muted}" />
-                        <TextBlock Text="{Binding LastScanText}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="2" Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Dash.Drive}" Style="{StaticResource Muted}" />
-                        <TextBlock Text="{Binding DriveLabel}" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding TotalText}" Style="{StaticResource Tiny}" Margin="0,4,0,0" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+                </Grid>
+            </Border>
 
             <Grid Margin="0,24,0,10">
                 <StackPanel>

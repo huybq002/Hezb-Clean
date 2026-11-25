@@ -86,7 +86,13 @@ public sealed class ScanViewModel : ObservableObject
     public double Progress
     {
         get => _progress;
-        private set => SetProperty(ref _progress, value);
+        private set
+        {
+            if (SetProperty(ref _progress, value))
+            {
+                OnPropertyChanged(nameof(ProgressFraction));
+            }
+        }
     }
 
     public string PhaseText
@@ -95,10 +101,35 @@ public sealed class ScanViewModel : ObservableObject
         private set => SetProperty(ref _phaseText, value);
     }
 
+    /// <summary>Progress as 0..1 for the gauge arc.</summary>
+    public double ProgressFraction => Math.Clamp(_progress / 100, 0, 1);
+
     public string CurrentPath
     {
         get => _currentPath;
-        private set => SetProperty(ref _currentPath, value);
+        private set
+        {
+            if (SetProperty(ref _currentPath, value))
+            {
+                OnPropertyChanged(nameof(CurrentName));
+            }
+        }
+    }
+
+    /// <summary>Last segment of the path being read: short enough for a badge.</summary>
+    public string CurrentName
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_currentPath))
+            {
+                return "—";
+            }
+
+            var trimmed = _currentPath.TrimEnd('\\', '/');
+            var name = System.IO.Path.GetFileName(trimmed);
+            return string.IsNullOrEmpty(name) ? trimmed : name;
+        }
     }
 
     public string FilesText

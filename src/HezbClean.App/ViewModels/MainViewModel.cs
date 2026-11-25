@@ -49,7 +49,6 @@ public sealed class MainViewModel : ObservableObject
         {
             new("Dashboard", "\uE80F"),
             new("Booster", "\uE945"),
-            new("Scan", "\uE721"),
             new("Results", "\uE8FD"),
             new("Report", "\uE8A5"),
             new("Security", "\uE83D"),
@@ -192,7 +191,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>The header "Scan now" starts the junk/disk scan; it does not belong on the Security tab.</summary>
-    public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel or BoosterViewModel);
+    public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel or BoosterViewModel or DashboardViewModel or ScanViewModel);
 
     public bool IsDemo
     {
@@ -349,6 +348,7 @@ public sealed class MainViewModel : ObservableObject
     {
         DashboardVM = new DashboardViewModel();
         DashboardVM.ScanRequested += StartScan;
+        DashboardVM.BoostRequested += BoostNow;
         DashboardVM.ViewAllRequested += () =>
         {
             ShowScreen("Results");

@@ -51,9 +51,12 @@ internal sealed class RealMemoryApi : IMemoryApi
         finally { Kernel32Handle.CloseHandle(token); }
     }
 
-    public bool TryPurge(out int ntStatus)
+    public bool TryPurge(out int ntStatus) => TryCommand(Ntdll.MemoryPurgeStandbyList, out ntStatus);
+
+    /// <summary>Any SYSTEM_MEMORY_LIST_COMMAND (flush modified list, purge standby list...).</summary>
+    public bool TryCommand(int memoryListCommand, out int ntStatus)
     {
-        var command = Ntdll.MemoryPurgeStandbyList;
+        var command = memoryListCommand;
         ntStatus = Ntdll.NtSetSystemInformation(Ntdll.SystemMemoryListInformationClass, ref command, sizeof(int));
         return ntStatus >= 0;
     }

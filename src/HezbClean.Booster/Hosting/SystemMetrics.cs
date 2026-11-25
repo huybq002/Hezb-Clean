@@ -6,6 +6,9 @@ namespace HezbClean.Booster.Hosting;
 /// <summary>One reading of machine-wide CPU load and memory. Read-only, no admin needed.</summary>
 public readonly record struct MetricsSample(double CpuPercent, double AvailableMb, double TotalMb);
 
+/// <summary>Signal is 0..100 (WLAN signal quality); rate is the current transmit rate in Mbps.</summary>
+public sealed record WifiInfo(string Ssid, int SignalPercent, double TxMbps);
+
 public sealed record GpuInfo(string Name, DateTime? DriverDate)
 {
     /// <summary>Whole months since the driver was released, or null when unknown.</summary>
@@ -69,6 +72,64 @@ public sealed partial class SystemMetrics
             return null;
         }
     }
+
+    /// <summary>Current Wi-Fi connection of the first connected adapter, or null (wired / not connected / no WLAN service).</summary>
+    public static unsafe WifiInfo? ReadWifi()
+    {
+        if (WlanOpenHandle(2, 0, out _, out var handle) != 0) return null;
+        try
+        {
+            if (WlanEnumInterfaces(handle, 0, out var list) != 0 || list == 0) return null;
+            try
+            {
+                // WLAN_INTERFACE_INFO_LIST: count, index, items of 532 bytes (GUID, WCHAR[256], state at +528).
+                var count = *(int*)list;
+                for (var i = 0; i < count; i++)
+                {
+                    var item = (byte*)list + 8 + i * 532;
+                    if (*(int*)(item + 528) != 1) continue; // 1 = connected
+                    var itf = *(Guid*)item;
+                    if (WlanQueryInterface(handle, in itf, 7, 0, out var size, out var data, out _) != 0 || data == 0) continue;
+                    try
+                    {
+                        // WLAN_CONNECTION_ATTRIBUTES: state, mode, profile WCHAR[256], then the association block.
+                        if (size < 588) continue;
+                        var assoc = (byte*)data + 520;
+                        var ssidLen = Math.Min(*(int*)assoc, 32);
+                        var ssid = System.Text.Encoding.UTF8.GetString(assoc + 4, ssidLen);
+                        var signal = (int)*(uint*)(assoc + 56);
+                        var txKbps = *(uint*)(assoc + 64);
+                        return new WifiInfo(ssid, Math.Clamp(signal, 0, 100), txKbps / 1000.0);
+                    }
+                    finally { WlanFreeMemory(data); }
+                }
+
+                return null;
+            }
+            finally { WlanFreeMemory(list); }
+        }
+        catch
+        {
+            return null;
+        }
+        finally { WlanCloseHandle(handle, 0); }
+    }
+
+    [LibraryImport("wlanapi.dll")]
+    private static partial uint WlanOpenHandle(uint clientVersion, nint reserved, out uint negotiated, out nint handle);
+
+    [LibraryImport("wlanapi.dll")]
+    private static partial uint WlanCloseHandle(nint handle, nint reserved);
+
+    [LibraryImport("wlanapi.dll")]
+    private static partial uint WlanEnumInterfaces(nint handle, nint reserved, out nint list);
+
+    [LibraryImport("wlanapi.dll")]
+    private static partial void WlanFreeMemory(nint memory);
+
+    [LibraryImport("wlanapi.dll")]
+    private static partial uint WlanQueryInterface(nint handle, in Guid itf, uint opcode, nint reserved,
+        out uint dataSize, out nint data, out int valueType);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryStatusEx

@@ -33,6 +33,7 @@ internal static partial class Ntdll
 {
     public const int SystemMemoryListInformationClass = 80;
     public const int MemoryPurgeStandbyList = 4;
+    public const int MemoryFlushModifiedList = 3;
 
     [LibraryImport("ntdll.dll")]
     public static partial int NtQuerySystemInformation(int infoClass, ref SystemMemoryListInformation info,

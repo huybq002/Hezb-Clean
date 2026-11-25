@@ -132,15 +132,16 @@ public sealed class BoosterViewModel : ObservableObject
     private double _gain;
     private double _progress;
     private string _progressText = string.Empty;
-    private DateTime? _boostStart;
     private double _ramUsedPercent;
-    private string _ramUsedText = "—", _ramNote = string.Empty, _sessionText = "—", _sessionSub = string.Empty;
+    private string _ramUsedText = "—", _ramNote = string.Empty, _wifiText = "—", _wifiSub = string.Empty;
     private string _cpuText = "—", _gpuText = "—", _gpuSub = string.Empty,
         _driverText = "—", _driverSub = string.Empty;
 
     public BoosterViewModel(string dataDirectory)
     {
         _host = new BoosterHost(dataDirectory);
+        RefreshPanel = new RefreshViewModel(_host);
+        RefreshPanel.OptionsRequested += () => Tab = BoosterTab.Tweaks;
         Tweaks = new ObservableCollection<BoosterTweakRowViewModel>();
         Games = new ObservableCollection<BoosterGameRowViewModel>();
 
@@ -155,6 +156,7 @@ public sealed class BoosterViewModel : ObservableObject
     public string Title => LocalizationService.T("Booster.Title");
     public string Subtitle => LocalizationService.T("Booster.Subtitle");
 
+    public RefreshViewModel RefreshPanel { get; }
     public ObservableCollection<BoosterTweakRowViewModel> Tweaks { get; }
     public ObservableCollection<BoosterGameRowViewModel> Games { get; }
 
@@ -173,6 +175,10 @@ public sealed class BoosterViewModel : ObservableObject
                 OnPropertyChanged(nameof(ShowBoostTab));
                 OnPropertyChanged(nameof(ShowTweaksTab));
                 OnPropertyChanged(nameof(ShowGamesTab));
+                if (value == BoosterTab.Boost && IsReady)
+                {
+                    _ = RefreshPanel.LoadAsync();
+                }
             }
         }
     }
@@ -192,8 +198,8 @@ public sealed class BoosterViewModel : ObservableObject
     public string RamUsedText { get => _ramUsedText; private set => SetProperty(ref _ramUsedText, value); }
     public string RamNote { get => _ramNote; private set => SetProperty(ref _ramNote, value); }
     public double RamUsedPercent { get => _ramUsedPercent; private set => SetProperty(ref _ramUsedPercent, value); }
-    public string SessionText { get => _sessionText; private set => SetProperty(ref _sessionText, value); }
-    public string SessionSub { get => _sessionSub; private set => SetProperty(ref _sessionSub, value); }
+    public string WifiText { get => _wifiText; private set => SetProperty(ref _wifiText, value); }
+    public string WifiSub { get => _wifiSub; private set => SetProperty(ref _wifiSub, value); }
     public string GpuText { get => _gpuText; private set => SetProperty(ref _gpuText, value); }
     public string GpuSub { get => _gpuSub; private set => SetProperty(ref _gpuSub, value); }
     public string DriverText { get => _driverText; private set => SetProperty(ref _driverText, value); }
@@ -291,6 +297,7 @@ public sealed class BoosterViewModel : ObservableObject
             await _host.InitializeAsync().ConfigureAwait(true);
             _gpu = await Task.Run(SystemMetrics.ReadGpu).ConfigureAwait(true);
             IsReady = true;
+            _ = RefreshPanel.LoadAsync();
             _baseline = _current = _metrics.Sample();
             _metricsTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromSeconds(1.5) };
             _metricsTimer.Tick += (_, _) => UpdateMetrics();
@@ -370,15 +377,6 @@ public sealed class BoosterViewModel : ObservableObject
 
     private void ApplyStatus(EngineStatus status)
     {
-        if (status.State != EngineState.Idle && _boostStart is null)
-        {
-            _boostStart = DateTime.Now;
-        }
-        else if (status.State == EngineState.Idle)
-        {
-            _boostStart = null;
-        }
-
         _state = status.State;
         _manual = status.Manual;
         _gameNames = string.Join(", ", status.ActiveGameNames);
@@ -447,20 +445,17 @@ public sealed class BoosterViewModel : ObservableObject
             ? string.Format(LocalizationService.T("Booster.RamReleased"), ramFreedMb.ToString("0"))
             : LocalizationService.T("Booster.RamInUse");
 
-        if (_boostStart is { } started && _state != EngineState.Idle)
+        var wifi = _host.Hardware.HasWifi ? SystemMetrics.ReadWifi() : null;
+        if (wifi is null)
         {
-            var elapsed = DateTime.Now - started;
-            SessionText = elapsed.TotalHours >= 1
-                ? elapsed.ToString(@"h\:mm\:ss")
-                : elapsed.ToString(@"mm\:ss");
-            SessionSub = string.IsNullOrEmpty(_gameNames)
-                ? LocalizationService.T("Booster.SessionManual")
-                : _gameNames;
+            WifiText = LocalizationService.T(_host.Hardware.HasWifi ? "Booster.WifiOffline" : "Booster.WifiNone");
+            WifiSub = string.Empty;
         }
         else
         {
-            SessionText = "—";
-            SessionSub = LocalizationService.T("Booster.SessionNone");
+            WifiText = string.Format(LocalizationService.T("Booster.WifiSignal"), wifi.SignalPercent);
+            var ping = _host.Gateway.AvgMs;
+            WifiSub = $"{wifi.Ssid} · {wifi.TxMbps:0} Mbps" + (ping is { } ms ? $" · {ms:0} ms" : string.Empty);
         }
 
         var powerApplied = Tweaks.Any(t => t.Id == "boost.power" && t.IsApplied);

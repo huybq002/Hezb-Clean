@@ -49,8 +49,8 @@
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,-6,0">
                             <ctl:StatBadge Label="CPU" Glyph="CPU" Value="{Binding CpuText}"
                                            Sub="{DynamicResource Booster.CpuSub}" Margin="0,0,24,28" />
-                            <ctl:StatBadge Label="{DynamicResource Booster.Session}" Glyph="TIME"
-                                           Value="{Binding SessionText}" Sub="{Binding SessionSub}"
+                            <ctl:StatBadge Label="Wi-Fi" Glyph="WIFI"
+                                           Value="{Binding WifiText}" Sub="{Binding WifiSub}"
                                            Margin="24,0,0,0" />
                         </StackPanel>
 
@@ -244,6 +244,134 @@
                                Visibility="{Binding HasNoGames, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </Border>
+
+            <!-- ============ Refresh (part of the Boost tab) ============ -->
+            <StackPanel DataContext="{Binding RefreshPanel}"
+                        Visibility="{Binding DataContext.ShowBoostTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Refresh.Title}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{DynamicResource Refresh.Intro}" Style="{StaticResource Muted}"
+                                           TextWrapping="Wrap" Margin="0,4,16,0" />
+                                <TextBlock Text="{Binding BeforeText}" Style="{StaticResource Tiny}" Margin="0,8,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top"
+                                        Visibility="{Binding ShowActions, Converter={StaticResource BoolToVis}}">
+                                <Button Content="{DynamicResource Refresh.Options}" Command="{Binding OptionsCommand}"
+                                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Refresh.Reload}" Command="{Binding ReloadCommand}"
+                                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Refresh.Start}" Command="{Binding StartCommand}"
+                                        Style="{StaticResource PrimaryButton}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ProgressBar Style="{StaticResource SlimProgress}" IsIndeterminate="True" Margin="0,14,0,0"
+                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+
+                        <Border Style="{StaticResource WarningCallout}" Margin="0,14,0,0"
+                                Visibility="{Binding IsConfirming, Converter={StaticResource BoolToVis}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ConfirmText}" Style="{StaticResource Muted}"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                                    <Button Content="{DynamicResource Confirm.Cancel}" Command="{Binding CancelCommand}"
+                                            Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                    <Button Content="{DynamicResource Refresh.Confirm}" Command="{Binding ConfirmCommand}"
+                                            Style="{StaticResource PrimaryButton}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Report -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0"
+                        Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ReportHeadline}" Style="{StaticResource SectionTitle}"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="{Binding ReportRam}" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding ReportProcesses}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding ReportApps}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Margin="0,2,0,0" />
+                        <Border Style="{StaticResource InfoCallout}" Margin="0,12,0,0">
+                            <TextBlock Text="{Binding ReportAdvice}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+
+            <!-- Refresh options (steps and the app list) live in the Tweaks tab -->
+            <StackPanel DataContext="{Binding RefreshPanel}"
+                        Visibility="{Binding DataContext.ShowTweaksTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                <!-- Steps -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Refresh.Steps}" Style="{StaticResource SectionTitle}" />
+                        <CheckBox IsChecked="{Binding CloseAutoClose}" Margin="0,12,0,0"
+                                  Content="{DynamicResource Refresh.StepAutoClose}" />
+                        <TextBlock Text="{Binding AutoCloseText}" Style="{StaticResource Tiny}"
+                                   TextWrapping="Wrap" Margin="26,2,0,0" />
+                        <CheckBox IsChecked="{Binding TrimMemory}" Margin="0,10,0,0"
+                                  Content="{DynamicResource Refresh.StepTrim}" />
+                        <CheckBox IsChecked="{Binding FlushDns}" Margin="0,10,0,0"
+                                  Content="{DynamicResource Refresh.StepDns}" />
+                        <CheckBox IsChecked="{Binding RestartExplorer}" Margin="0,10,0,0"
+                                  Content="{DynamicResource Refresh.StepExplorer}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Other apps: never ticked by default -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="0">
+                    <StackPanel>
+                        <StackPanel Margin="20,18,20,10">
+                            <TextBlock Text="{DynamicResource Refresh.Apps}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{DynamicResource Refresh.AppsHint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Apps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                            Padding="20,9">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="10.5"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{DynamicResource Refresh.NoApps}" Style="{StaticResource Muted}"
+                                   Margin="20,4,20,18"
+                                   Visibility="{Binding HasApps, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
 
             <Border Height="8" />
         </StackPanel>
