@@ -11,3 +11,5 @@ reports/
 
 .test-temp/
 release/
+.claude/northstar/
+.claude/hezbit/

@@ -8,7 +8,9 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using HezbClean.App.Infrastructure;
 using HezbClean.Booster.Core.Configuration;
+using HezbClean.Booster.Core.Hardware;
 using HezbClean.Booster.Core.Engine;
+using HezbClean.Booster.Core.Games;
 using HezbClean.Booster.Core.Tweaks;
 using HezbClean.Booster.Hosting;
 
@@ -16,7 +18,9 @@ public enum BoosterTab
 {
     Boost,
     Tweaks,
-    Games
+    Games,
+    Startup,
+    Report
 }
 
 public sealed class BoosterTweakRowViewModel : ObservableObject
@@ -92,8 +96,41 @@ public sealed class BoosterTweakRowViewModel : ObservableObject
     }
 }
 
-public sealed class BoosterGameRowViewModel
+/// <summary>Disk warnings (game on HDD, drive nearly full) as one line of text.</summary>
+public static class GameWarningText
 {
+    public static string Build(IEnumerable<GameWarning> warnings) => string.Join("  ", warnings.Select(w => w.Kind switch
+    {
+        GameWarningKind.OnHdd => string.Format(LocalizationService.T("Games.Warn.OnHdd"), w.Drive),
+        _ => string.Format(LocalizationService.T("Games.Warn.DriveFull"), w.Drive, w.FreePercent.ToString("0")),
+    }));
+}
+
+public sealed class BoosterSuggestionRowViewModel
+{
+    public BoosterSuggestionRowViewModel(GameSuggestion suggestion, ICommand addCommand)
+    {
+        Suggestion = suggestion;
+        Name = suggestion.Game.Name;
+        Path = suggestion.Game.ExePath;
+        Source = suggestion.Game.Source;
+        WarningText = GameWarningText.Build(suggestion.Warnings);
+        AddCommand = addCommand;
+    }
+
+    public GameSuggestion Suggestion { get; }
+    public string Name { get; }
+    public string Path { get; }
+    public string Source { get; }
+    public string WarningText { get; }
+    public bool HasWarning => WarningText.Length > 0;
+    public ICommand AddCommand { get; }
+}
+
+public sealed class BoosterGameRowViewModel : ObservableObject
+{
+    private string _warningText = string.Empty;
+
     public BoosterGameRowViewModel(GameEntry game, ICommand removeCommand)
     {
         Game = game;
@@ -101,6 +138,20 @@ public sealed class BoosterGameRowViewModel
         Path = game.ExePath;
         RemoveCommand = removeCommand;
     }
+
+    public string WarningText
+    {
+        get => _warningText;
+        set
+        {
+            if (SetProperty(ref _warningText, value))
+            {
+                OnPropertyChanged(nameof(HasWarning));
+            }
+        }
+    }
+
+    public bool HasWarning => _warningText.Length > 0;
 
     public GameEntry Game { get; }
     public string Name { get; }
@@ -141,6 +192,13 @@ public sealed class BoosterViewModel : ObservableObject
     {
         _host = new BoosterHost(dataDirectory);
         RefreshPanel = new RefreshViewModel(_host);
+        StartupPanel = new StartupViewModel(_host.Startup);
+        ReportPanel = new SessionReportViewModel(_host);
+        _host.SessionSaved += _ => _ui.BeginInvoke(new Action(() => { var __ = ReportPanel.LoadAsync(); }));
+        Advice = new ObservableCollection<string>();
+        Suggestions = new ObservableCollection<BoosterSuggestionRowViewModel>();
+        ScanGamesCommand = new AsyncRelayCommand(ScanGamesAsync, () => IsReady && !_scanningGames);
+        ApplyPresetCommand = new RelayCommand(parameter => _ = ApplyPresetAsync(parameter as string));
         RefreshPanel.OptionsRequested += () => Tab = BoosterTab.Tweaks;
         Tweaks = new ObservableCollection<BoosterTweakRowViewModel>();
         Games = new ObservableCollection<BoosterGameRowViewModel>();
@@ -157,6 +215,15 @@ public sealed class BoosterViewModel : ObservableObject
     public string Subtitle => LocalizationService.T("Booster.Subtitle");
 
     public RefreshViewModel RefreshPanel { get; }
+    public StartupViewModel StartupPanel { get; }
+    public SessionReportViewModel ReportPanel { get; }
+    public ObservableCollection<string> Advice { get; }
+    public ObservableCollection<BoosterSuggestionRowViewModel> Suggestions { get; }
+    public ICommand ScanGamesCommand { get; }
+    private bool _scanningGames;
+    public bool IsScanningGames => _scanningGames;
+    public bool HasNoSuggestions => Suggestions.Count == 0 && !_scanningGames;
+    public ICommand ApplyPresetCommand { get; }
     public ObservableCollection<BoosterTweakRowViewModel> Tweaks { get; }
     public ObservableCollection<BoosterGameRowViewModel> Games { get; }
 
@@ -175,6 +242,23 @@ public sealed class BoosterViewModel : ObservableObject
                 OnPropertyChanged(nameof(ShowBoostTab));
                 OnPropertyChanged(nameof(ShowTweaksTab));
                 OnPropertyChanged(nameof(ShowGamesTab));
+                OnPropertyChanged(nameof(ShowStartupTab));
+                OnPropertyChanged(nameof(ShowReportTab));
+                if (value == BoosterTab.Report)
+                {
+                    _ = ReportPanel.LoadAsync();
+                }
+
+                if (value == BoosterTab.Games && IsReady && Suggestions.Count == 0)
+                {
+                    _ = ScanGamesAsync();
+                }
+
+                if (value == BoosterTab.Startup)
+                {
+                    _ = StartupPanel.LoadAsync();
+                }
+
                 if (value == BoosterTab.Boost && IsReady)
                 {
                     _ = RefreshPanel.LoadAsync();
@@ -186,6 +270,8 @@ public sealed class BoosterViewModel : ObservableObject
     public bool ShowBoostTab => _tab == BoosterTab.Boost;
     public bool ShowTweaksTab => _tab == BoosterTab.Tweaks;
     public bool ShowGamesTab => _tab == BoosterTab.Games;
+    public bool ShowStartupTab => _tab == BoosterTab.Startup;
+    public bool ShowReportTab => _tab == BoosterTab.Report;
 
     /// <summary>Measured gain in percent (CPU load points removed + share of RAM freed).</summary>
     public double Gain { get => _gain; private set => SetProperty(ref _gain, value); }
@@ -278,6 +364,45 @@ public sealed class BoosterViewModel : ObservableObject
     public bool HasOemWarning => _oemWarning is not null;
     public bool HasNoGames => Games.Count == 0;
 
+    private string _machineText = string.Empty;
+    private string _machineSub = string.Empty;
+    private string _suggestText = string.Empty;
+
+    /// <summary>"Weak / Medium / Good" with the points, e.g. "Trung bình (4/6)".</summary>
+    public string MachineText { get => _machineText; private set => SetProperty(ref _machineText, value); }
+    public string MachineSub { get => _machineSub; private set => SetProperty(ref _machineSub, value); }
+    public string SuggestText { get => _suggestText; private set => SetProperty(ref _suggestText, value); }
+
+    private void UpdateMachine()
+    {
+        var hw = _host.Hardware;
+        var discrete = _gpu is { } g && System.Text.RegularExpressions.Regex.IsMatch(
+            g.Name, "NVIDIA|GeForce|Radeon (RX|Pro)|Arc ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var rating = MachineScore.Rate(new MachineFacts(hw, Environment.ProcessorCount, discrete, _gpu?.DriverAgeMonths));
+        MachineText = string.Format(LocalizationService.T("Machine.Rating"),
+            LocalizationService.T("Machine.Level." + rating.Level), rating.Points);
+        MachineSub = string.Format(LocalizationService.T("Machine.Facts"), Environment.ProcessorCount,
+            hw.TotalRamGb, _gpu?.Name ?? "—");
+        SuggestText = string.Format(LocalizationService.T("Machine.Suggest"),
+            LocalizationService.T("Preset." + PresetFactory.Suggest(hw, rating.Level)));
+
+        Advice.Clear();
+        foreach (var key in rating.Advice) Advice.Add(LocalizationService.T("Advice." + key));
+        OnPropertyChanged(nameof(HasAdvice));
+    }
+
+    public bool HasAdvice => Advice.Count > 0;
+
+    private async Task ApplyPresetAsync(string? name)
+    {
+        if (!Enum.TryParse<Preset>(name, out var preset)) return;
+        await RunAsync(() => _host.ApplyPresetAsync(preset), after: () =>
+        {
+            Refresh();
+            Message = string.Format(LocalizationService.T("Preset.Applied"), LocalizationService.T("Preset." + preset));
+        });
+    }
+
     public ThermalMode ThermalMode
     {
         get => _thermalMode;
@@ -341,6 +466,7 @@ public sealed class BoosterViewModel : ObservableObject
         }
 
         RefreshGames();
+        UpdateMachine();
         _oemWarning = _host.OemWarning;
         OnPropertyChanged(nameof(OemWarningText));
         OnPropertyChanged(nameof(HasOemWarning));
@@ -363,6 +489,53 @@ public sealed class BoosterViewModel : ObservableObject
 
     public Task ShutdownAsync() => _host.ShutdownAsync();
 
+    private async Task ScanGamesAsync()
+    {
+        _scanningGames = true;
+        OnPropertyChanged(nameof(IsScanningGames));
+        OnPropertyChanged(nameof(HasNoSuggestions));
+        (ScanGamesCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        try
+        {
+            var found = await Task.Run(() => GameDiscovery.Find(_host.Settings)).ConfigureAwait(true);
+            Suggestions.Clear();
+            foreach (var suggestion in found)
+            {
+                var row = default(BoosterSuggestionRowViewModel);
+                row = new BoosterSuggestionRowViewModel(suggestion,
+                    new AsyncRelayCommand(() => AddSuggestionAsync(row!)));
+                Suggestions.Add(row);
+            }
+        }
+        catch (Exception exception)
+        {
+            Message = exception.Message;
+        }
+        finally
+        {
+            _scanningGames = false;
+            OnPropertyChanged(nameof(IsScanningGames));
+            OnPropertyChanged(nameof(HasNoSuggestions));
+            (ScanGamesCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        }
+    }
+
+    /// <summary>Only a click adds a game; nothing is added automatically.</summary>
+    private async Task AddSuggestionAsync(BoosterSuggestionRowViewModel row)
+    {
+        await RunAsync(() => _host.AddGameAsync(row.Path), after: () =>
+        {
+            Suggestions.Remove(row);
+            OnPropertyChanged(nameof(HasNoSuggestions));
+            RefreshGames();
+            ApplyStatus(_host.Status);
+            if (NeedsAdmin)
+            {
+                Message = LocalizationService.T("Booster.GameNeedsAdmin");
+            }
+        });
+    }
+
     private void RefreshGames()
     {
         Games.Clear();
@@ -373,6 +546,17 @@ public sealed class BoosterViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasNoGames));
+
+        // Disk warnings need WMI, so they fill in after the list is already on screen.
+        var rows = Games.ToList();
+        _ = Task.Run(() => rows.Select(r => (r, GameWarningText.Build(GameDiscovery.WarningsFor(r.Path)))).ToList())
+            .ContinueWith(t =>
+            {
+                foreach (var (row, text) in t.Result)
+                {
+                    row.WarningText = text;
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void ApplyStatus(EngineStatus status)

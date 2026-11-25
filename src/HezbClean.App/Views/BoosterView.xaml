@@ -19,6 +19,12 @@
                 <RadioButton Content="{DynamicResource Booster.TabGames}" Style="{StaticResource ChipStyle}"
                              GroupName="BoosterTab"
                              IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Games, Mode=TwoWay}" />
+                <RadioButton Content="{DynamicResource Booster.TabStartup}" Style="{StaticResource ChipStyle}"
+                             GroupName="BoosterTab"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Startup, Mode=TwoWay}" />
+                <RadioButton Content="{DynamicResource Booster.TabReport}" Style="{StaticResource ChipStyle}"
+                             GroupName="BoosterTab"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Report, Mode=TwoWay}" />
             </StackPanel>
 
             <!-- ============ Boost stage ============ -->
@@ -122,6 +128,48 @@
             </StackPanel>
 
             <!-- ============ Tweaks tab ============ -->
+            <StackPanel Visibility="{Binding ShowTweaksTab, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Machine.Title}" Style="{StaticResource Muted}" />
+                                <TextBlock Text="{Binding MachineText}" FontSize="20" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding MachineSub}" Style="{StaticResource Tiny}" Margin="0,4,0,0"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{DynamicResource Preset.Weak}" Command="{Binding ApplyPresetCommand}"
+                                        CommandParameter="Weak" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Preset.Laptop}" Command="{Binding ApplyPresetCommand}"
+                                        CommandParameter="Laptop" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Preset.Default}" Command="{Binding ApplyPresetCommand}"
+                                        CommandParameter="Default" Style="{StaticResource SecondaryButton}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding SuggestText}" Style="{StaticResource Muted}" Margin="0,10,0,0" />
+                        <ItemsControl ItemsSource="{Binding Advice}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <TextBlock Text="&#xE946;" Style="{StaticResource IconGlyph}" FontSize="12"
+                                                   Foreground="{DynamicResource BlueBrush}" Margin="0,2,8,0" />
+                                        <TextBlock Text="{Binding}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                                   MaxWidth="900" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+
             <StackPanel Visibility="{Binding ShowTweaksTab, Converter={StaticResource BoolToVis}}">
                 <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                     <StackPanel>
@@ -230,6 +278,9 @@
                                             <TextBlock Text="{Binding Path}" FontFamily="Consolas" FontSize="10.5"
                                                        Foreground="{DynamicResource TextMutedBrush}"
                                                        TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding WarningText}" FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"
+                                                       Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
                                         <Button Grid.Column="1" Content="{DynamicResource Booster.RemoveGame}"
                                                 Command="{Binding RemoveCommand}"
@@ -244,6 +295,206 @@
                                Visibility="{Binding HasNoGames, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </Border>
+
+            <!-- ============ Game suggestions (Games tab) ============ -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="0"
+                    Visibility="{Binding ShowGamesTab, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="20,18,20,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Games.Suggest}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{DynamicResource Games.SuggestHint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" Margin="0,2,140,0" />
+                        </StackPanel>
+                        <Button Content="{DynamicResource Refresh.Reload}" Command="{Binding ScanGamesCommand}"
+                                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" />
+                    </Grid>
+                    <ProgressBar Style="{StaticResource SlimProgress}" IsIndeterminate="True" Margin="20,0,20,10"
+                                 Visibility="{Binding IsScanningGames, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding Suggestions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                        Padding="20,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" />
+                                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999"
+                                                        Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Source}" FontSize="10.5"
+                                                               Foreground="{DynamicResource AccentDarkBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Path}" FontFamily="Consolas" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding WarningText}" FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"
+                                                       Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="{DynamicResource Booster.AddGame}"
+                                                Command="{Binding AddCommand}"
+                                                Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Games.NoSuggest}" Style="{StaticResource Muted}"
+                               Margin="20,4,20,18"
+                               Visibility="{Binding HasNoSuggestions, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- ============ Startup tab ============ -->
+            <StackPanel Visibility="{Binding ShowStartupTab, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="0"
+                    DataContext="{Binding StartupPanel}">
+                <StackPanel>
+                    <Grid Margin="20,18,20,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Startup.Title}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{DynamicResource Startup.Hint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" Margin="0,2,140,0" />
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Button Content="{DynamicResource Refresh.Reload}" Command="{Binding ReloadCommand}"
+                                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" />
+                    </Grid>
+                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource AmberBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="20,0,20,10"
+                               Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                        Padding="20,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                                  IsEnabled="{Binding CanToggle}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" />
+                                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="999"
+                                                        Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="{Binding LockText}" FontSize="10.5"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Command}" FontFamily="Consolas" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding SourceText}" Style="{StaticResource Tiny}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Startup.None}" Style="{StaticResource Muted}"
+                               Margin="20,4,20,18"
+                               Visibility="{Binding HasRows, Converter={StaticResource InverseBoolToVisibility}}" />
+                </StackPanel>
+            </Border>
+            </StackPanel>
+
+            <!-- ============ Report tab ============ -->
+            <StackPanel Visibility="{Binding ShowReportTab, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding ReportPanel}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Report.Title}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{DynamicResource Report.Hint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" Margin="0,2,16,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="{DynamicResource Report.Clear}" Command="{Binding ClearCommand}"
+                                    Style="{StaticResource GhostButton}" Margin="0,0,8,0" />
+                            <Button Content="{DynamicResource Refresh.Reload}" Command="{Binding ReloadCommand}"
+                                    Style="{StaticResource SecondaryButton}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding ReportPanel.Sessions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}" />
+                                            <TextBlock Text="{Binding When}" Style="{StaticResource Tiny}"
+                                                       VerticalAlignment="Center" Margin="12,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Duration}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Verdicts}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999"
+                                                        Padding="10,4" Margin="0,0,8,6">
+                                                    <TextBlock Text="{Binding}" FontSize="11.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentDarkBrush}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="CPU" Style="{StaticResource Tiny}" />
+                                            <ctl:Sparkline Values="{Binding Cpu}" Maximum="100" BrushKey="AccentBrush"
+                                                           Height="54" Margin="0,3,0,3" />
+                                            <TextBlock Text="{Binding CpuText}" Style="{StaticResource Muted}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                            <TextBlock Text="RAM" Style="{StaticResource Tiny}" />
+                                            <ctl:Sparkline Values="{Binding Ram}" Maximum="100" BrushKey="BlueBrush"
+                                                           Height="54" Margin="0,3,0,3" />
+                                            <TextBlock Text="{Binding RamText}" Style="{StaticResource Muted}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Ping" Style="{StaticResource Tiny}" />
+                                            <ctl:Sparkline Values="{Binding Ping}" Maximum="{Binding PingMax}"
+                                                           BrushKey="AmberBrush" Height="54" Margin="0,3,0,3" />
+                                            <TextBlock Text="{Binding PingText}" Style="{StaticResource Muted}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{DynamicResource Report.None}" Style="{StaticResource Muted}" Margin="4,14,0,0"
+                           Visibility="{Binding ReportPanel.HasSessions, Converter={StaticResource InverseBoolToVisibility}}" />
+            </StackPanel>
 
             <!-- ============ Refresh (part of the Boost tab) ============ -->
             <StackPanel DataContext="{Binding RefreshPanel}"

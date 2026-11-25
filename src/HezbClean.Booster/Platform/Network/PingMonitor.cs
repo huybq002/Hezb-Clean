@@ -15,6 +15,9 @@ public sealed class PingMonitor(TimeProvider time) : IDisposable
 
     public PingSummary Gateway => _gateway.Summarize(time.GetUtcNow());
     public PingSummary Target => _target.Summarize(time.GetUtcNow());
+    /// <summary>Round-trip of the most recent reply in milliseconds, null when the last ping was lost or none ran.</summary>
+    public double? LastGatewayMs { get; private set; }
+    public double? LastTargetMs { get; private set; }
     public bool IsRunning { get { lock (_gate) return _cts is not null; } }
 
     public void Start(string target)
@@ -81,8 +84,19 @@ public sealed class PingMonitor(TimeProvider time) : IDisposable
                     catch (Exception) when (!ct.IsCancellationRequested) { /* retry next second */ }
                 }
 
-                if (gateway is not null) _gateway.Add(await Sample(ping, gateway).ConfigureAwait(false));
-                if (targetAddress is not null) _target.Add(await Sample(ping, targetAddress).ConfigureAwait(false));
+                if (gateway is not null)
+                {
+                    var sample = await Sample(ping, gateway).ConfigureAwait(false);
+                    _gateway.Add(sample);
+                    LastGatewayMs = sample.RttMs;
+                }
+
+                if (targetAddress is not null)
+                {
+                    var sample = await Sample(ping, targetAddress).ConfigureAwait(false);
+                    _target.Add(sample);
+                    LastTargetMs = sample.RttMs;
+                }
             }
         }
         catch (OperationCanceledException) { }

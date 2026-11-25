@@ -8,9 +8,11 @@ using HezbClean.Booster.Core.Tweaks;
 using HezbClean.Booster.Hardware;
 using HezbClean.Booster.Core.Network;
 using HezbClean.Booster.Core.Processes;
+using HezbClean.Booster.Core.Sessions;
 using HezbClean.Booster.Platform.Network;
 using HezbClean.Booster.Platform.Power;
 using HezbClean.Booster.Platform.Processes;
+using HezbClean.Booster.Platform.Startup;
 using HezbClean.Booster.Platform.Tweaks;
 using HezbClean.Booster.Platform.Users;
 
@@ -33,6 +35,7 @@ public sealed class BoosterHost : IDisposable
     private readonly StandbyPurgeTweak _standby;
     private readonly OemToolDetector _oem = new();
     private readonly PingMonitor _ping = new(TimeProvider.System);
+    private readonly SessionRecorder _recorder;
     private readonly WlanScanTweak _wlanScan;
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private readonly Dictionary<int, GameEntry> _tracked = new();
@@ -47,6 +50,9 @@ public sealed class BoosterHost : IDisposable
         _dir = Path.Combine(dataDirectory, "booster");
         var logPath = Path.Combine(_dir, "booster.log");
         _store = new SettingsStore(Path.Combine(_dir, "settings.json"));
+        Sessions = new SessionStore(Path.Combine(_dir, "sessions.json"));
+        _recorder = new SessionRecorder(Sessions, _ping);
+        _recorder.Saved += r => SessionSaved?.Invoke(r);
         var journal = new FileJournal(Path.Combine(_dir, "journal.json"));
         var power = new PowerApi();
         _standby = new StandbyPurgeTweak(TimeProvider.System, new FileLogger<StandbyPurgeTweak>(logPath));
@@ -61,6 +67,8 @@ public sealed class BoosterHost : IDisposable
             _standby,
             new GameDvrTweak(_user, new FileLogger<GameDvrTweak>(logPath)),
             _wlanScan,
+            new DiskServicesTweak(new FileLogger<DiskServicesTweak>(logPath)),
+            new GameModeTweak(new FileLogger<GameModeTweak>(logPath)),
             new DeliveryOptimizationTweak(new FileLogger<DeliveryOptimizationTweak>(logPath)),
             new BackgroundProcessTweak(BackgroundMode.Deprioritize, rules, snapshots, _watcher, new FileLogger<BackgroundProcessTweak>(logPath)),
             new BackgroundProcessTweak(BackgroundMode.AutoClose, rules, snapshots, _watcher, new FileLogger<BackgroundProcessTweak>(logPath)),
@@ -75,12 +83,24 @@ public sealed class BoosterHost : IDisposable
             // Ping only while boosting, and only when the user did not turn it off.
             if (status.State != EngineState.Idle && _settings.PingEnabled) _ping.Start(_settings.PingTarget);
             else _ping.Stop();
+
+            // One report per boost session; the grace period still counts as the same session.
+            if (status.State != EngineState.Idle)
+                _recorder.Start(status.ActiveGameNames.Count > 0 ? string.Join(", ", status.ActiveGameNames) : "");
+            else
+                _recorder.Stop();
             StatusChanged?.Invoke(status);
         };
     }
 
     /// <summary>Raised on a worker thread; marshal to the UI thread before touching bindings.</summary>
     public event Action<EngineStatus>? StatusChanged;
+
+    /// <summary>Finished boost sessions, newest first (at most 50).</summary>
+    public SessionStore Sessions { get; }
+
+    /// <summary>Raised on a worker thread after a session report was stored.</summary>
+    public event Action<SessionRecord>? SessionSaved;
 
     /// <summary>Raised after the settings object changed (game list, toggles, thermal mode).</summary>
     public event Action? SettingsChanged;
@@ -93,6 +113,9 @@ public sealed class BoosterHost : IDisposable
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
     }
+
+    /// <summary>Apps that start with Windows (Task Manager compatible on/off).</summary>
+    public StartupManager Startup { get; } = new(ProcessRules.LoadEmbedded());
 
     /// <summary>One-shot "feel like a restart" cleanup.</summary>
     public RefreshService Refresh { get; }
@@ -122,13 +145,8 @@ public sealed class BoosterHost : IDisposable
         _hardware = await Task.Run(() => new HardwareScanner().Scan(), ct).ConfigureAwait(false);
         _settings = _store.LoadOrCreate(() =>
         {
-            var defaults = DefaultSettingsFactory.Create(_hardware);
-            // Persistent registry changes are opt-in inside Hezb Clean: nothing is rewritten
-            // silently the first time the app starts.
-            defaults.TweakEnabled["boost.gamedvr"] = false;
-            // Closing apps can interrupt a call or a download, so it stays opt-in.
-            defaults.TweakEnabled["boost.autoclose"] = false;
-            return defaults;
+            // Hezb Clean defaults: persistent registry changes and app closing stay opt-in.
+            return PresetFactory.CleanDefaults(_hardware);
         });
         _store.Save(_settings);
 
@@ -144,6 +162,16 @@ public sealed class BoosterHost : IDisposable
 
         _initialized = true;
         _timer = new Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>Sets every toggle and the thermal mode of a preset. Persistent tweaks are applied or undone at once.</summary>
+    public async Task ApplyPresetAsync(Preset preset)
+    {
+        var (toggles, thermal) = PresetFactory.Build(preset, _hardware);
+        foreach (var (id, value) in toggles)
+            if (_settings.TweakEnabled.GetValueOrDefault(id) != value)
+                await SetTweakEnabledAsync(id, value).ConfigureAwait(false);
+        await SetThermalModeAsync(thermal).ConfigureAwait(false);
     }
 
     public bool IsOn(string tweakId) => _settings.TweakEnabled.TryGetValue(tweakId, out var v) && v;
@@ -206,6 +234,7 @@ public sealed class BoosterHost : IDisposable
         try { await _engine.RestoreAllSessionAsync(CancellationToken.None).ConfigureAwait(false); }
         finally
         {
+            _recorder.Stop();
             _ping.Stop();
             _wlanScan.Dispose();
             _standby.Dispose();
@@ -215,6 +244,7 @@ public sealed class BoosterHost : IDisposable
     public void Dispose()
     {
         _timer?.Dispose();
+        _recorder.Dispose();
         _ping.Dispose();
         _pollGate.Dispose();
     }

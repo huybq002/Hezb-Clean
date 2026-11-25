@@ -58,11 +58,22 @@ public sealed partial class HardwareScanner
 
     internal readonly record struct SystemDiskInfo(uint DiskNumber, ushort MediaType);
 
+    /// <summary>True when the drive letter lives on an HDD, false for SSD/NVMe, null when unknown.</summary>
+    public static bool? IsHddDrive(char letter)
+    {
+        try { return ProbeDisk(letter) is { } d ? HardwareMapping.IsHddMediaType(d.MediaType) : null; }
+        catch { return null; }
+    }
+
     internal static SystemDiskInfo? ProbeSystemDisk()
     {
         var drive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd(':', (char)92);
-        if (drive.Length == 0) return null;
-        char letter = char.ToUpperInvariant(drive[0]);
+        return drive.Length == 0 ? null : ProbeDisk(drive[0]);
+    }
+
+    internal static SystemDiskInfo? ProbeDisk(char driveLetter)
+    {
+        char letter = char.ToUpperInvariant(driveLetter);
         var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage", new ConnectionOptions { Timeout = WmiTimeout });
         scope.Connect();
         uint? diskNumber = null;
