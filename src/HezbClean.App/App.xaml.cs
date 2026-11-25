@@ -96,7 +96,13 @@ public partial class App : Application
         }
     }
 
-    internal static void LogError(Exception? exception)
+    protected override void OnExit(ExitEventArgs e)
+    {
+        (MainWindow?.DataContext as MainViewModel)?.ShutdownBooster();
+        base.OnExit(e);
+    }
+
+        internal static void LogError(Exception? exception)
     {
         if (exception is null)
         {

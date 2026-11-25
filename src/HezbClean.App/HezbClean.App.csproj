@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HezbClean.Core\HezbClean.Core.csproj" />
+    <ProjectReference Include="..\HezbClean.Booster\HezbClean.Booster.csproj" />
     <ProjectReference Include="..\HezbClean.Elevated\HezbClean.Elevated.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\HezbClean.Link\HezbClean.Link.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

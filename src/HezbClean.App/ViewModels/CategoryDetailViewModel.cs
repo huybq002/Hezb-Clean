@@ -88,14 +88,14 @@ public sealed class CategoryDetailViewModel : ObservableObject
         Items = new ObservableCollection<DetailItemViewModel>();
         BackCommand = new RelayCommand(() => BackRequested?.Invoke());
         OpenFolderCommand = new RelayCommand(OpenFolder);
-        AddToPlanCommand = new RelayCommand(
-            () => ItemsToPlanRequested?.Invoke(SelectedItems),
+        DeleteCommand = new RelayCommand(
+            () => ItemsToDeleteRequested?.Invoke(SelectedItems),
             () => HasSelection);
         SelectAllCommand = new RelayCommand(ToggleSelectAll);
     }
 
     public event Action? BackRequested;
-    public event Action<IReadOnlyList<DetailItemViewModel>>? ItemsToPlanRequested;
+    public event Action<IReadOnlyList<DetailItemViewModel>>? ItemsToDeleteRequested;
     public event Action<DetailItemViewModel>? ItemMoveRequested;
 
     public string Title => LocalizationService.T("Details.Title");
@@ -149,7 +149,7 @@ public sealed class CategoryDetailViewModel : ObservableObject
 
     public ICommand BackCommand { get; }
     public ICommand OpenFolderCommand { get; }
-    public ICommand AddToPlanCommand { get; }
+    public ICommand DeleteCommand { get; }
     public ICommand SelectAllCommand { get; }
 
     public void Load(ScanCategory category, bool isPreview = false)
@@ -219,7 +219,7 @@ public sealed class CategoryDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedSummary));
-        (AddToPlanCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (DeleteCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private void OpenFolder()

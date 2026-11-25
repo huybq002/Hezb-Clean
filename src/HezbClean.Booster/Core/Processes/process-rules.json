@@ -1,0 +1,41 @@
+{
+  "protectedNames": [
+    "system", "system idle process", "registry", "memory compression", "smss", "csrss", "wininit", "winlogon",
+    "services", "lsass", "lsaiso", "svchost", "fontdrvhost", "dwm", "explorer", "sihost", "taskhostw", "ctfmon",
+    "audiodg", "conhost", "runtimebroker", "searchhost", "searchindexer", "startmenuexperiencehost",
+    "shellexperiencehost", "textinputhost", "applicationframehost", "taskmgr", "securityhealthsystray",
+    "securityhealthservice", "msmpeng", "nissrv", "msmpengcp", "smartscreen", "wudfhost", "dllhost", "spoolsv",
+    "lockapp", "logonui", "backgroundtaskhost", "systemsettings", "dashost", "wlanext", "unsecapp", "wmiprvse",
+    "nvcontainer", "nvdisplay.container", "nvidia share", "nvidia overlay", "nvtray", "nvspcap64",
+    "rtkauduservice64", "rtkauduservice", "rtkngui64", "rtkngui", "ravbg64", "ravcpl64", "realtekaudioservice",
+    "syntpenh", "syntpenhservice", "etdctrl", "etdservice", "radeonsoftware", "amdrssrcext", "cncmd", "amddvr",
+    "wavesaudioservice", "wavessyssvc64", "dolbyaudio", "nahimicservice", "nahimicsvc64", "nahimicsvc32",
+    "hezbbooster"
+  ],
+  "protectedCompanies": [
+    "Realtek", "Synaptics", "ELAN", "Dell", "HP", "Lenovo", "ASUS", "MSI", "Acer", "Intel", "NVIDIA", "AMD",
+    "Advanced Micro Devices", "Waves", "Dolby", "Nahimic"
+  ],
+  "imeNames": [
+    "unikey", "unikeynt", "unikeyvn", "evkey", "evkey64", "evkeyvn", "openkey", "gotiengviet", "gotv", "vietkey"
+  ],
+  "launcherNames": [
+    "garena", "garenaplus", "garenacore", "garenaplus-service", "steam", "steamwebhelper", "steamservice",
+    "epicgameslauncher", "epicwebhelper", "riotclientservices", "riotclientux", "riotclientuxrender",
+    "eadesktop", "eabackgroundservice", "eaconnect_microsoft", "origin", "battle.net", "agent", "ubisoftconnect",
+    "upc", "uplay", "ubisoftgamelauncher", "gog galaxy", "galaxyclient", "goggalaxy", "wegame", "wgc"
+  ],
+  "antiCheatNames": [
+    "vgc", "vgtray", "easyanticheat", "easyanticheat_eos", "easyanticheat_launcher", "easyanticheat_eos_setup",
+    "beservice", "beservice_x64", "battleye", "beclient", "xigncode", "xigncode3", "x3", "npggnt", "npggnt64",
+    "gamemon", "gamemon64", "gameguard", "nprotect", "faceit", "esea", "punkbuster", "pbsvc", "eac_launcher",
+    "equ8", "hyperion", "aceservice", "ace-service", "anticheatexpert"
+  ],
+  "defaultAutoClose": [
+    "googleupdate", "microsoftedgeupdate", "msedgeupdate", "adobearm", "acrotray", "jusched", "onedrive",
+    "googledrivefs", "dropbox", "ms-teams", "teams", "skype", "widgets", "copilot"
+  ],
+  "windowlessNames": [
+    "googleupdate", "microsoftedgeupdate", "msedgeupdate", "adobearm", "acrotray", "jusched", "googledrivefs"
+  ]
+}

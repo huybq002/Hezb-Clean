@@ -37,9 +37,6 @@
             <DataTemplate DataType="{x:Type vm:CategoryDetailViewModel}">
                 <views:CategoryDetailView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:CleanupPlanViewModel}">
-                <views:CleanupPlanView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ExecutionViewModel}">
                 <views:ExecutionView />
             </DataTemplate>
@@ -54,6 +51,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:LinkGuardViewModel}">
                 <views:LinkGuardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:BoosterViewModel}">
+                <views:BoosterView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

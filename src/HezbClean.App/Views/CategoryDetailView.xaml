@@ -62,7 +62,7 @@
                     <StackPanel Grid.Column="2" VerticalAlignment="Top">
                         <Button Content="{DynamicResource Details.OpenFolder}" Command="{Binding OpenFolderCommand}"
                                 Style="{StaticResource SecondaryButton}" Margin="0,0,0,8" />
-                        <Button Content="{DynamicResource Details.AddToPlan}" Command="{Binding AddToPlanCommand}"
+                        <Button Content="{DynamicResource Details.Delete}" Command="{Binding DeleteCommand}"
                                 Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
                 </Grid>

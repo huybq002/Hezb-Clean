@@ -226,7 +226,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding SelectedSummary}" Style="{StaticResource Muted}"
                                VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <Button Content="{DynamicResource Results.CreatePlan}" Command="{Binding CreatePlanCommand}"
+                    <Button Content="{DynamicResource Results.Delete}" Command="{Binding DeleteCommand}"
                             Style="{StaticResource PrimaryButton}" />
                 </StackPanel>
             </Grid>

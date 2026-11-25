@@ -1,0 +1,34 @@
+<UserControl x:Class="HezbClean.App.Controls.StatBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LeftCol" Width="*" />
+            <ColumnDefinition x:Name="RightCol" Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="TextPanel" VerticalAlignment="Center" CornerRadius="12"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" Padding="14,9,14,10">
+            <StackPanel>
+                <TextBlock x:Name="LabelText" Text="{Binding Label, ElementName=Root}"
+                           FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock x:Name="ValueText" Text="{Binding Value, ElementName=Root}"
+                           FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SubText" Text="{Binding Sub, ElementName=Root}"
+                           FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub, ElementName=Root}" />
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="IconHost" Grid.Column="1" Width="48" Height="48" VerticalAlignment="Center" Margin="10,0,0,0">
+            <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5"
+                     Fill="{DynamicResource AccentSoftBrush}" />
+            <TextBlock Text="{Binding Glyph, ElementName=Root}" FontSize="11.5" FontWeight="Bold"
+                       Foreground="{DynamicResource AccentDarkBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</UserControl>

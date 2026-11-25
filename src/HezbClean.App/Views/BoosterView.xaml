@@ -1,0 +1,251 @@
+<UserControl x:Class="HezbClean.App.Views.BoosterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ctl="clr-namespace:HezbClean.App.Controls"
+             mc:Ignorable="d">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+
+            <!-- Section tabs: same chips as the rest of the app -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <RadioButton Content="{DynamicResource Booster.TabBoost}" Style="{StaticResource ChipStyle}"
+                             GroupName="BoosterTab"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Boost, Mode=TwoWay}" />
+                <RadioButton Content="{DynamicResource Booster.TabTweaks}" Style="{StaticResource ChipStyle}"
+                             GroupName="BoosterTab"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Tweaks, Mode=TwoWay}" />
+                <RadioButton Content="{DynamicResource Booster.TabGames}" Style="{StaticResource ChipStyle}"
+                             GroupName="BoosterTab"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumToBool}, ConverterParameter=Games, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- ============ Boost stage ============ -->
+            <Border Style="{StaticResource Card}" Padding="28,22,28,26"
+                    Visibility="{Binding ShowBoostTab, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Headline}" FontSize="24" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding StateText}" Style="{StaticResource Muted}"
+                                   HorizontalAlignment="Center" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="560" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Margin="0,14,0,8" MinHeight="330">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="200" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MinWidth="200" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,-6,0">
+                            <ctl:StatBadge Label="CPU" Glyph="CPU" Value="{Binding CpuText}"
+                                           Sub="{DynamicResource Booster.CpuSub}" Margin="0,0,24,28" />
+                            <ctl:StatBadge Label="{DynamicResource Booster.Session}" Glyph="TIME"
+                                           Value="{Binding SessionText}" Sub="{Binding SessionSub}"
+                                           Margin="24,0,0,0" />
+                        </StackPanel>
+
+                        <Grid Grid.Column="1" Width="360" Height="360">
+                            <ctl:BoostGauge x:Name="Gauge" Progress="{Binding Progress}"
+                                            IsBoosting="{Binding IsBoosting}" TargetGain="{Binding Gain}" />
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding ShownGain, ElementName=Gauge, StringFormat=+{0:0}%}"
+                                           FontSize="54" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource Booster.Performance}" Style="{StaticResource Muted}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Tiny}"
+                                           HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                <Border Style="{StaticResource Divider}" Width="120" Margin="0,10,0,8" />
+                                <TextBlock Text="{Binding RamUsedText}" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           HorizontalAlignment="Center" />
+                                <ProgressBar Style="{StaticResource SlimProgress}" Width="120" Height="5"
+                                             Margin="0,6,0,0" Minimum="0" Maximum="100"
+                                             Value="{Binding RamUsedPercent, Mode=OneWay}" />
+                                <TextBlock Text="{Binding RamNote}" Style="{StaticResource Tiny}"
+                                           HorizontalAlignment="Center" Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="-6,0,0,0">
+                            <ctl:StatBadge IsRight="True" Label="GPU" Glyph="GPU" Value="{Binding GpuText}"
+                                           Sub="{Binding GpuSub}" Margin="24,0,0,28" />
+                            <ctl:StatBadge IsRight="True" Label="{DynamicResource Booster.Drivers}" Glyph="DRV"
+                                           Value="{Binding DriverText}" Sub="{Binding DriverSub}"
+                                           Margin="0,0,24,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Content="{DynamicResource Booster.RestoreAll}" Command="{Binding RestoreAllCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" />
+                        <Button Content="{Binding ManualButtonText}" Command="{Binding ToggleManualCommand}"
+                                Style="{StaticResource PrimaryButton}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Notices -->
+            <StackPanel Margin="0,14,0,0">
+                <Border Style="{StaticResource WarningCallout}"
+                        Visibility="{Binding NeedsAdmin, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource Booster.AdminNote}" Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="{DynamicResource Booster.RestartAdmin}"
+                                Command="{Binding RestartAsAdminCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource InfoCallout}" Margin="0,10,0,0"
+                        Visibility="{Binding HasOemWarning, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding OemWarningText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding Message}" Foreground="{DynamicResource AmberBrush}" FontSize="12"
+                           TextWrapping="Wrap" Margin="2,10,0,0"
+                           Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+
+            <!-- ============ Tweaks tab ============ -->
+            <StackPanel Visibility="{Binding ShowTweaksTab, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Booster.Thermal}" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="{DynamicResource Booster.ThermalHint}" Style="{StaticResource Tiny}"
+                                   TextWrapping="Wrap" Margin="0,2,0,10" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="{DynamicResource Booster.ThermalPerformance}"
+                                         Style="{StaticResource ChipStyle}" GroupName="BoosterThermal"
+                                         IsChecked="{Binding ThermalMode, Converter={StaticResource EnumToBool}, ConverterParameter=Performance, Mode=TwoWay}" />
+                            <RadioButton Content="{DynamicResource Booster.ThermalBalanced}"
+                                         Style="{StaticResource ChipStyle}" GroupName="BoosterThermal"
+                                         IsChecked="{Binding ThermalMode, Converter={StaticResource EnumToBool}, ConverterParameter=Balanced, Mode=TwoWay}" />
+                            <RadioButton Content="{DynamicResource Booster.ThermalCool}"
+                                         Style="{StaticResource ChipStyle}" GroupName="BoosterThermal"
+                                         IsChecked="{Binding ThermalMode, Converter={StaticResource EnumToBool}, ConverterParameter=Cool, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="0">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Booster.Tweaks}" Style="{StaticResource SectionTitle}"
+                                   Margin="20,18,20,10" />
+                        <ItemsControl ItemsSource="{Binding Tweaks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                            Padding="20,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                                      IsEnabled="{Binding Applicable}" VerticalAlignment="Top"
+                                                      Margin="0,2,0,0" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}" />
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}"
+                                                           TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding MetaText}" Style="{StaticResource Tiny}"
+                                                           Margin="0,4,0,0" />
+                                                <TextBlock Text="{Binding NotApplicableText}" Margin="0,4,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Tiny}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Applicable}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Status}" FontSize="11.5" Margin="0,4,0,0"
+                                                           TextWrapping="Wrap"
+                                                           Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsApplied}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- ============ Games tab ============ -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="0"
+                    Visibility="{Binding ShowGamesTab, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid Margin="20,18,20,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Booster.Games}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{DynamicResource Booster.GamesHint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" Margin="0,2,120,0" />
+                        </StackPanel>
+                        <Button Content="{DynamicResource Booster.AddGame}" Command="{Binding AddGameCommand}"
+                                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Games}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                        Padding="20,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" />
+                                            <TextBlock Text="{Binding Path}" FontFamily="Consolas" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="{DynamicResource Booster.RemoveGame}"
+                                                Command="{Binding RemoveCommand}"
+                                                Style="{StaticResource GhostButton}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Booster.NoGames}" Style="{StaticResource Muted}"
+                               Margin="20,4,20,18"
+                               Visibility="{Binding HasNoGames, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Border>
+
+            <Border Height="8" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

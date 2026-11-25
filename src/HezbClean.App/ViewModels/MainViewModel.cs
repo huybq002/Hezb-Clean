@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using HezbClean.App.Infrastructure;
 using HezbClean.App.Services;
+using HezbClean.Core;
 using HezbClean.Core.Cleanup;
 using HezbClean.Core.Interfaces;
 using HezbClean.Core.Models;
@@ -26,6 +27,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _suppressNavigation;
     private bool _isDemo = false;
     private bool _openPlanAfterScan;
+    private bool _confirmWired;
     private string _currentKey = "Dashboard";
     private readonly DispatcherTimer _scheduledTimer;
     private DateTime _nextScheduledScan;
@@ -46,9 +48,9 @@ public sealed class MainViewModel : ObservableObject
         NavItems = new ObservableCollection<NavItemViewModel>
         {
             new("Dashboard", "\uE80F"),
+            new("Booster", "\uE945"),
             new("Scan", "\uE721"),
             new("Results", "\uE8FD"),
-            new("Plan", "\uE73E"),
             new("Report", "\uE8A5"),
             new("Security", "\uE83D"),
             new("LinkGuard", "\uE71B"),
@@ -57,6 +59,7 @@ public sealed class MainViewModel : ObservableObject
 
         ScanNowCommand = new RelayCommand(StartScan);
         ShowCleaningCommand = new RelayCommand(() => ShowScreen("Execution"));
+        BoostNowCommand = new RelayCommand(BoostNow);
         SetLanguageCommand = new RelayCommand(parameter => SetLanguage(parameter as string));
 
         BuildViewModels();
@@ -189,7 +192,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>The header "Scan now" starts the junk/disk scan; it does not belong on the Security tab.</summary>
-    public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel);
+    public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel or BoosterViewModel);
 
     public bool IsDemo
     {
@@ -210,18 +213,42 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ICommand ScanNowCommand { get; }
+    public ICommand BoostNowCommand { get; }
     public ICommand SetLanguageCommand { get; }
+
+    /// <summary>Header "Boost": open the Boost page and start boosting if it is not already.</summary>
+    private void BoostNow()
+    {
+        ShowScreen("Booster");
+        BoosterVM.BoostIfIdle();
+    }
+
+    /// <summary>Modal delete confirmation, hosted by the main window.</summary>
+    public ConfirmCleanupViewModel Confirm { get; } = new();
 
     private DashboardViewModel DashboardVM { get; set; } = null!;
     private ScanViewModel ScanVM { get; set; } = null!;
     private ResultsViewModel ResultsVM { get; set; } = null!;
     private CategoryDetailViewModel DetailVM { get; set; } = null!;
-    private CleanupPlanViewModel PlanVM { get; set; } = null!;
     private ExecutionViewModel ExecVM { get; set; } = null!;
     private ReportViewModel ReportVM { get; set; } = null!;
     private SettingsViewModel SettingsVM { get; set; } = null!;
     private SecurityViewModel SecurityVM { get; set; } = null!;
     private LinkGuardViewModel LinkGuardVM { get; set; } = null!;
+    private BoosterViewModel BoosterVM { get; set; } = null!;
+
+    /// <summary>App exit: restores session tweaks the Booster applied. Bounded so exit never hangs.</summary>
+    public void ShutdownBooster()
+    {
+        try
+        {
+            BoosterVM?.ShutdownAsync().Wait(TimeSpan.FromSeconds(8));
+        }
+        catch
+        {
+            // the journal restores leftovers on the next start
+        }
+    }
 
     public void NavigateFresh(string key)
     {
@@ -251,15 +278,14 @@ public sealed class MainViewModel : ObservableObject
                 ShowScreen("Details");
                 break;
             case "plan":
-                if (!ResultsVM.HasData)
+            case "confirm":
+                ShowScreen("Results");
+                if (ResultsVM.HasData)
                 {
-                    ShowScreen("Results");
-                    break;
+                    ResultsVM.SelectSafeCommand.Execute(null);
+                    ResultsVM.DeleteCommand.Execute(null);
                 }
 
-                ResultsVM.SelectSafeCommand.Execute(null);
-                PlanVM.Load(ResultsVM.GetSelectedCategories(), false);
-                ShowScreen("Plan");
                 break;
             case "execution":
                 if (ExecVM.IsRunning || ExecVM.HasSteps)
@@ -278,7 +304,6 @@ public sealed class MainViewModel : ObservableObject
                 ResultsVM.SelectSafeCommand.Execute(null);
                 var selected = ResultsVM.GetSelectedCategories();
                 IsDemo = false;
-                PlanVM.Load(selected, false);
                 ExecVM.Start(new CleanupPlan(
                     CleanupPlanner.CreateActions(selected, false, RuleCatalog.Default, ResultsVM.MoveDestinationRoot)));
                 ShowScreen("Execution");
@@ -294,6 +319,9 @@ public sealed class MainViewModel : ObservableObject
                 break;
             case "linkguard":
                 ShowScreen("LinkGuard");
+                break;
+            case "booster":
+                ShowScreen("Booster");
                 break;
             default:
                 ShowScreen("Dashboard");
@@ -343,16 +371,12 @@ public sealed class MainViewModel : ObservableObject
             ResultsVM.Load(result);
             IsDemo = result.IsPreview;
 
+            ShowScreen("Results");
             if (_openPlanAfterScan)
             {
                 _openPlanAfterScan = false;
                 ResultsVM.SelectSafeCommand.Execute(null);
-                PlanVM.Load(ResultsVM.GetSelectedCategories(), false);
-                ShowScreen("Plan");
-            }
-            else
-            {
-                ShowScreen("Results");
+                ResultsVM.DeleteCommand.Execute(null);
             }
         };
 
@@ -362,16 +386,15 @@ public sealed class MainViewModel : ObservableObject
             DetailVM.Load(row.Category, ResultsVM.IsPreview);
             ShowScreen("Details");
         };
-        ResultsVM.CreatePlanRequested += (actions, isPreview) =>
+        ResultsVM.DeleteRequested += (actions, isPreview) =>
         {
-            PlanVM.LoadActions(actions);
             IsDemo = isPreview;
-            ShowScreen("Plan");
+            Confirm.Open(actions);
         };
 
         DetailVM = new CategoryDetailViewModel(_settings.RelocateRoot);
         DetailVM.BackRequested += () => ShowScreen("Results");
-        DetailVM.ItemsToPlanRequested += items =>
+        DetailVM.ItemsToDeleteRequested += items =>
         {
             var preview = ResultsVM.IsPreview;
             var actions = new List<CleanupAction>();
@@ -410,9 +433,8 @@ public sealed class MainViewModel : ObservableObject
                 return;
             }
 
-            PlanVM.LoadActions(actions);
             IsDemo = preview;
-            ShowScreen("Plan");
+            Confirm.Open(actions);
         };
         DetailVM.ItemMoveRequested += item =>
         {
@@ -429,23 +451,25 @@ public sealed class MainViewModel : ObservableObject
                 return;
             }
 
-            PlanVM.LoadActions(new[] { action });
             IsDemo = action.IsPreview;
-            ShowScreen("Plan");
+            Confirm.Open(new[] { action });
         };
 
-        PlanVM = new CleanupPlanViewModel();
-        PlanVM.ApplyRequested += plan =>
+        // The confirm popup is long-lived (MainWindow binds to it), so wire it once.
+        if (!_confirmWired)
         {
-            // Already cleaning: go back to that run instead of starting a second one.
-            if (!ExecVM.IsRunning)
+            _confirmWired = true;
+            Confirm.Confirmed += plan =>
             {
-                ExecVM.Start(plan);
-            }
+                // Already cleaning: go back to that run instead of starting a second one.
+                if (!ExecVM.IsRunning)
+                {
+                    ExecVM.Start(plan);
+                }
 
-            ShowScreen("Execution");
-        };
-        PlanVM.CancelRequested += () => ShowScreen("Results");
+                ShowScreen("Execution");
+            };
+        }
     }
 
     private void BuildRunAndSettings()
@@ -482,6 +506,16 @@ public sealed class MainViewModel : ObservableObject
         }
 
         LinkGuardVM = new LinkGuardViewModel(_settingsService, _settings);
+        // The Booster owns live system tweaks: build it once, only re-localize on rebuilds.
+        if (BoosterVM is null)
+        {
+            BoosterVM = new BoosterViewModel(AppRoot.Data);
+            _ = BoosterVM.InitializeAsync();
+        }
+        else
+        {
+            BoosterVM.Refresh();
+        }
     }
 
     private void ShowScreen(string key)
@@ -501,18 +535,19 @@ public sealed class MainViewModel : ObservableObject
             SetUnseenResult(false);
         }
 
+        Confirm.Close();
         _currentKey = key;
         object viewModel = key switch
         {
             "Scan" => ScanVM,
             "Results" => ResultsVM,
-            "Plan" => PlanVM,
             "Report" => ReportVM,
             "Settings" => SettingsVM,
             "Details" => DetailVM,
             "Execution" => ExecVM,
             "Security" => SecurityVM,
             "LinkGuard" => LinkGuardVM,
+            "Booster" => BoosterVM,
             _ => DashboardVM
         };
 
@@ -637,7 +672,7 @@ public sealed class MainViewModel : ObservableObject
 
             // Never swap the results out from under a plan, detail view or a
             // running cleanup that was built from the current selection.
-            if (_currentKey is "Plan" or "Details" or "Execution")
+            if (_currentKey is "Details" or "Execution" || Confirm.IsOpen)
             {
                 return;
             }

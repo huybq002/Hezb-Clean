@@ -2,9 +2,9 @@ namespace HezbClean.App.Views;
 
 using System.Windows.Controls;
 
-public partial class CleanupPlanView : UserControl
+public partial class BoosterView : UserControl
 {
-    public CleanupPlanView()
+    public BoosterView()
     {
         InitializeComponent();
     }

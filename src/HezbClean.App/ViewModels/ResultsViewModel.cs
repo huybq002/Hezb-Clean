@@ -199,14 +199,14 @@ public sealed class ResultsViewModel : ObservableObject
         _relocateRoot = string.IsNullOrWhiteSpace(relocateRoot) ? AppRoot.Moved : relocateRoot;
         _moveDestination = _relocateRoot;
         Rows = new System.Collections.ObjectModel.ObservableCollection<CategoryRowViewModel>();
-        CreatePlanCommand = new RelayCommand(CreatePlan, () => SelectedCount > 0 && MoveDestinationValid);
+        DeleteCommand = new RelayCommand(DeleteSelected, () => SelectedCount > 0 && MoveDestinationValid);
         SelectSafeCommand = new RelayCommand(SelectSafe);
         ClearSelectionCommand = new RelayCommand(ClearSelection);
         BrowseDestinationCommand = new RelayCommand(BrowseDestination);
     }
 
     public event Action<CategoryRowViewModel>? DetailsRequested;
-    public event Action<IReadOnlyList<CleanupAction>, bool>? CreatePlanRequested;
+    public event Action<IReadOnlyList<CleanupAction>, bool>? DeleteRequested;
 
     public string Title => LocalizationService.T("Results.Title");
     public string Subtitle => LocalizationService.T("Results.Subtitle");
@@ -275,7 +275,7 @@ public sealed class ResultsViewModel : ObservableObject
             if (SetProperty(ref _moveDestination, value))
             {
                 OnPropertyChanged(nameof(MoveDestinationValid));
-                (CreatePlanCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                (DeleteCommand as RelayCommand)?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -306,7 +306,7 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
-    public ICommand CreatePlanCommand { get; }
+    public ICommand DeleteCommand { get; }
     public ICommand SelectSafeCommand { get; }
     public ICommand ClearSelectionCommand { get; }
     public ICommand BrowseDestinationCommand { get; }
@@ -349,7 +349,7 @@ public sealed class ResultsViewModel : ObservableObject
                     row.Items.Add(itemRow);
                 }
 
-                row.IsExpanded = true;
+                // Dropdowns stay closed after a scan; the user opens them on click.
             }
 
             row.ItemsSelectionChanged += UpdateSelection;
@@ -389,10 +389,6 @@ public sealed class ResultsViewModel : ObservableObject
             foreach (var row in _allRows)
             {
                 row.IsSelected = row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase);
-                if (row.Id.Equals(categoryId, StringComparison.OrdinalIgnoreCase))
-                {
-                    row.IsExpanded = true;
-                }
             }
         });
 
@@ -451,7 +447,7 @@ public sealed class ResultsViewModel : ObservableObject
         UpdateSelection();
     }
 
-    private void CreatePlan()
+    private void DeleteSelected()
     {
         var preview = _result?.IsPreview ?? false;
         var destination = ResolveMoveDestination();
@@ -511,7 +507,7 @@ public sealed class ResultsViewModel : ObservableObject
             return;
         }
 
-        CreatePlanRequested?.Invoke(actions, preview);
+        DeleteRequested?.Invoke(actions, preview);
     }
 
     private string ResolveMoveDestination()
@@ -621,6 +617,6 @@ public sealed class ResultsViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedBytes));
         OnPropertyChanged(nameof(SelectedSummary));
         OnPropertyChanged(nameof(HasSelection));
-        (CreatePlanCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (DeleteCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 }
