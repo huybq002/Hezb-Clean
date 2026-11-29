@@ -162,11 +162,11 @@
                     <StackPanel Grid.Row="0" Orientation="Horizontal">
                         <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="20"
                                    Foreground="{DynamicResource RedBrush}" Margin="0,0,10,0" />
-                        <TextBlock Text="{DynamicResource Confirm.Title}" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding TitleText}" Style="{StaticResource SectionTitle}" />
                     </StackPanel>
 
                     <StackPanel Grid.Row="1" Margin="0,12,0,0">
-                        <TextBlock Text="{DynamicResource Confirm.Message}" Style="{StaticResource Muted}"
+                        <TextBlock Text="{Binding MessageText}" Style="{StaticResource Muted}"
                                    TextWrapping="Wrap" />
                         <TextBlock Text="{Binding BytesText}" Style="{StaticResource Metric}" Margin="0,10,0,0" />
                         <TextBlock Text="{Binding Summary}" Style="{StaticResource Tiny}" Margin="0,2,0,8" />
@@ -214,7 +214,7 @@
                                 Margin="0,18,0,0">
                         <Button Content="{DynamicResource Confirm.Cancel}" Command="{Binding CancelCommand}"
                                 Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" IsCancel="True" />
-                        <Button Content="{DynamicResource Confirm.Accept}" Command="{Binding ConfirmCommand}"
+                        <Button Content="{Binding AcceptText}" Command="{Binding ConfirmCommand}"
                                 Style="{StaticResource DangerButton}" />
                     </StackPanel>
                 </Grid>

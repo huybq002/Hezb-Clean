@@ -123,13 +123,15 @@ public sealed class DashboardViewModel : ObservableObject
 
     public void UpdateFromScan(ScanResult result)
     {
+        // "Recoverable" is what the safe groups hold. Installed apps (uninstalling is the user's
+        // call) and dangerous groups (Docker disk image...) must not inflate the number.
         _recoverableBytes = result.Categories
-            .Where(category => category.Safety != SafetyLevel.Keep)
+            .Where(category => category.Safety == SafetyLevel.Safe)
             .Sum(category => category.SizeBytes);
 
         QuickWins.Clear();
         foreach (var category in result.Categories
-                     .Where(category => category.Safety != SafetyLevel.Keep)
+                     .Where(category => category.Safety == SafetyLevel.Safe)
                      .OrderByDescending(category => category.SizeBytes)
                      .Take(4))
         {

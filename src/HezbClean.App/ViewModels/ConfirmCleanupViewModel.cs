@@ -30,6 +30,7 @@ public sealed class ConfirmCleanupViewModel : ObservableObject
     private string _summary = string.Empty;
     private string _bytesText = "—";
     private bool _hasAdminActions;
+    private bool _isMoveOnly;
 
     public ConfirmCleanupViewModel()
     {
@@ -64,6 +65,25 @@ public sealed class ConfirmCleanupViewModel : ObservableObject
 
     public bool HasWarnings => Warnings.Count > 0;
 
+    /// <summary>Every action moves a folder: the popup must not say "delete".</summary>
+    public bool IsMoveOnly
+    {
+        get => _isMoveOnly;
+        private set
+        {
+            if (SetProperty(ref _isMoveOnly, value))
+            {
+                OnPropertyChanged(nameof(TitleText));
+                OnPropertyChanged(nameof(MessageText));
+                OnPropertyChanged(nameof(AcceptText));
+            }
+        }
+    }
+
+    public string TitleText => LocalizationService.T(IsMoveOnly ? "Confirm.TitleMove" : "Confirm.Title");
+    public string MessageText => LocalizationService.T(IsMoveOnly ? "Confirm.MessageMove" : "Confirm.Message");
+    public string AcceptText => LocalizationService.T(IsMoveOnly ? "Confirm.AcceptMove" : "Confirm.Accept");
+
     public bool HasAdminActions
     {
         get => _hasAdminActions;
@@ -96,6 +116,7 @@ public sealed class ConfirmCleanupViewModel : ObservableObject
         BytesText = Formatting.Size(bytes);
         Summary = string.Format(LocalizationService.T("Confirm.Summary"), actions.Count, Formatting.Size(bytes));
         HasAdminActions = actions.Any(a => a.RequiresAdmin);
+        IsMoveOnly = actions.All(a => a.Kind.Equals("move", StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(HasWarnings));
         IsOpen = true;
     }

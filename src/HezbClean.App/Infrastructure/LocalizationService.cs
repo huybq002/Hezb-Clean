@@ -18,6 +18,12 @@ public static class LocalizationService
         var suffix = languageCode.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
         var normalized = suffix == "en" ? "en-US" : "vi-VN";
 
+        // Sizes and counts are formatted with the current culture: follow the chosen language
+        // ("41,5 GB" next to English text looked wrong).
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(normalized);
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+
         var app = Application.Current;
         if (app is null)
         {

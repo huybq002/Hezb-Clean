@@ -168,7 +168,7 @@
     <sys:String x:Key="Settings.ScheduledScan">Scheduled scan</sys:String>
     <sys:String x:Key="Settings.ScheduledScanHint">Automatically run a quick scan of the selected drive.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Off</sys:String>
-    <sys:String x:Key="Settings.ScheduledEvery">Every {0} hours</sys:String>
+    <sys:String x:Key="Settings.ScheduledEvery">Every {0} h</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Always dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Cleaner principle: nothing is deleted without confirmation.</sys:String>
     <sys:String x:Key="Settings.Save">Save settings</sys:String>
@@ -402,6 +402,9 @@
     <sys:String x:Key="Confirm.AdminNote">Items that need admin rights run through the elevated helper.</sys:String>
     <sys:String x:Key="Confirm.Cancel">Cancel</sys:String>
     <sys:String x:Key="Confirm.Accept">Confirm delete</sys:String>
+    <sys:String x:Key="Confirm.TitleMove">Confirm move</sys:String>
+    <sys:String x:Key="Confirm.MessageMove">The selected folders will be moved. The old path keeps working through a junction.</sys:String>
+    <sys:String x:Key="Confirm.AcceptMove">Confirm move</sys:String>
     <sys:String x:Key="Nav.Booster">Boost</sys:String>
     <sys:String x:Key="Booster.Title">Boost</sys:String>
     <sys:String x:Key="Booster.StateLoading">Scanning hardware…</sys:String>

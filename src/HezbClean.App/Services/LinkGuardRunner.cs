@@ -36,7 +36,9 @@ public static class LinkGuardRunner
         }
 
         // Keep the offline lists fresh even if the main window is never opened.
-        BlocklistRefresher.RefreshIfDue(blocklist, BlocklistMaxAge, TimeSpan.FromSeconds(20));
+        // The lists take about a minute to download; a 20 s limit cancelled every attempt and
+        // the retry marker then blocked another try for an hour, so they never arrived.
+        BlocklistRefresher.RefreshIfDue(blocklist, BlocklistMaxAge, TimeSpan.FromSeconds(90));
     }
 
     private static void Warn(LinkVerdict verdict, AppSettings settings, string? errorKey)

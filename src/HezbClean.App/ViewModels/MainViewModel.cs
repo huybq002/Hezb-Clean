@@ -97,6 +97,10 @@ public sealed class MainViewModel : ObservableObject
     // Preview flag of the last finished run, for its report (IsDemo is reset after the run).
     private bool _lastRunWasDemo;
 
+    // The newest scan result: view models are rebuilt on a language/settings change and must
+    // not lose it. Dropped when a cleaning run makes it stale.
+    private ScanResult? _lastScan;
+
     /// <summary>
     /// Shown on every tab except the cleaning screen itself: while a run is in progress,
     /// and after it finished until the user opens its result.
@@ -177,6 +181,7 @@ public sealed class MainViewModel : ObservableObject
     {
         // The report is opened later ("View report"); it must still know this was a preview run.
         _lastRunWasDemo = IsDemo;
+        _lastScan = null;
         var drive = DashboardVM.SelectedDrive.Name;
         var key = _currentKey;
 
@@ -371,6 +376,7 @@ public sealed class MainViewModel : ObservableObject
         ScanVM = new ScanViewModel(_scanService);
         ScanVM.Completed += result =>
         {
+            _lastScan = result;
             ScanLog.Write(result);
             DashboardVM.UpdateFromScan(result);
             ResultsVM.Load(result);
@@ -616,9 +622,30 @@ public sealed class MainViewModel : ObservableObject
         }
 
         LocalizationService.SetLanguage(code);
+        RebuildKeepingScan();
+    }
+
+    /// <summary>
+    /// Rebuilds every view model (texts change) but puts the last scan, the chosen drive and
+    /// the preview flag back, so switching language does not throw the scan away.
+    /// </summary>
+    private void RebuildKeepingScan()
+    {
         var current = _currentKey;
-        IsDemo = false;
+        var drive = DashboardVM.SelectedDrive.Name;
+        var scan = _lastScan;
+        var demo = scan?.IsPreview ?? false;
+
         BuildViewModels();
+        SetScanDrive(drive);
+        if (scan is not null)
+        {
+            DashboardVM.UpdateFromScan(scan);
+            ResultsVM.Load(scan);
+            MoveVM.Load(scan);
+        }
+
+        IsDemo = demo;
         NavigateFresh(current);
     }
 
@@ -626,10 +653,7 @@ public sealed class MainViewModel : ObservableObject
     {
         LocalizationService.SetLanguage(settings.Language);
         ThemeService.Apply(ThemeService.Parse(settings.Theme));
-        var current = _currentKey;
-        IsDemo = false;
-        BuildViewModels();
-        NavigateFresh(current);
+        RebuildKeepingScan();
         SettingsVM.NotifySaved();
         ApplySchedule(settings.ScheduledScanHours);
     }

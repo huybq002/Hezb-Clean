@@ -205,9 +205,53 @@ public sealed class Blocklist
         return (updated, error);
     }
 
+    /// <summary>
+    /// HttpClient for the list downloads. On networks whose IPv6 route is broken (common on
+    /// home ISPs) the default connect waits for the IPv6 address until the whole request times
+    /// out, so e.g. raw.githubusercontent.com never answers although IPv4 works. Try IPv4
+    /// first and give each address only a few seconds.
+    /// </summary>
     public static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var handler = new SocketsHttpHandler
+        {
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                var addresses = (await System.Net.Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken)
+                        .ConfigureAwait(false))
+                    .OrderBy(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 0 : 1)
+                    .ToList();
+
+                Exception? last = null;
+                foreach (var address in addresses)
+                {
+                    var socket = new System.Net.Sockets.Socket(
+                        address.AddressFamily, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp)
+                    {
+                        NoDelay = true
+                    };
+
+                    try
+                    {
+                        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        attempt.CancelAfter(TimeSpan.FromSeconds(5));
+                        await socket.ConnectAsync(new System.Net.IPEndPoint(address, context.DnsEndPoint.Port), attempt.Token)
+                            .ConfigureAwait(false);
+                        return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                    }
+                    catch (Exception exception)
+                    {
+                        socket.Dispose();
+                        cancellationToken.ThrowIfCancellationRequested();
+                        last = exception;
+                    }
+                }
+
+                throw last ?? new IOException("no address for " + context.DnsEndPoint.Host);
+            }
+        };
+
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("HezbClean/1.0");
         return client;
     }
