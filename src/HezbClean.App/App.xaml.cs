@@ -11,7 +11,11 @@ public partial class App : Application
 {
     public App()
     {
-        DispatcherUnhandledException += (_, args) => LogError(args.Exception);
+        DispatcherUnhandledException += (_, args) =>
+        {
+            LogError(args.Exception);
+            args.Handled = true;
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => LogError(args.ExceptionObject as Exception);
     }
 

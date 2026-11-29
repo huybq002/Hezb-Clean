@@ -172,7 +172,9 @@ public sealed class AdminTests
                 CancellationToken.None);
 
         var sub = updates.Where(update => update.SubStep is not null).ToList();
-        Assert.Equal(8, sub.Count); // 4 operations (no DISM analysis) x (start, end)
+        // 4 operations (no DISM analysis; hibernation-off is skipped when it is already off) x (start, end)
+        var operationCount = HezbClean.Core.SystemPaths.HibernationEnabled ? 4 : 3;
+        Assert.Equal(operationCount * 2, sub.Count);
         Assert.All(sub, update => Assert.Equal("windows", update.CurrentActionId));
         Assert.All(sub, update => Assert.Equal(StepStatus.Running, update.Status));
         Assert.False(sub[0].SubStep!.Finished);
@@ -347,9 +349,17 @@ public sealed class AdminTests
                 new InlineProgress<ExecutionProgress>(update => { lock (updates) { updates.Add(update); } }),
                 CancellationToken.None);
 
-        // Job has 4 operations; the DISM cleanup is the 4th (75..100% of this single step).
+        // The DISM cleanup is the last operation: it owns the final 1/total of this single step.
+        var total = HezbClean.Core.SystemPaths.HibernationEnabled ? 4d : 3d;
+        var start = (total - 1) / total * 100d;
+        var share = 100d / total;
         var dism = updates.Where(update => update.SubStep is { Percent: not null }).ToList();
-        Assert.Equal(new[] { 75d + 0.25 * 25, 75d + 0.5 * 25, 75d + 0.9 * 25 }, dism.Select(update => update.Percent));
+        var expected = new[] { start + 0.25 * share, start + 0.5 * share, start + 0.9 * share };
+        Assert.Equal(expected.Length, dism.Count);
+        for (var index = 0; index < expected.Length; index++)
+        {
+            Assert.Equal(expected[index], dism[index].Percent, 6);
+        }
     }
 
     private sealed class PercentRunner : IAdminActionRunner

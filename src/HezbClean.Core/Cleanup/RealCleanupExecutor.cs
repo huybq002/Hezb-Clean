@@ -100,6 +100,10 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 progress?.Report(new ExecutionProgress(index * 100d / plan.Actions.Count, action.Id, StepStatus.Skipped));
                 break;
             }
+            catch (Exception exception)
+            {
+                outcome = Fail("Exec.AdminFailedMessage", exception.Message);
+            }
 
             freed += outcome.Freed;
             failed += outcome.ExtraFailures;
@@ -199,7 +203,11 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 
         if (rule.RequiresAdmin)
         {
-            return RunAdminCleanupAsync(rule, cancellationToken, subSteps);
+            // Only the aggregate "admin" action runs the full job (DISM, hibernate,
+            // disk cleanup). A per-target item deletes just its own folder.
+            return action.Kind.Equals("admin", StringComparison.OrdinalIgnoreCase)
+                ? RunAdminCleanupAsync(rule, cancellationToken, subSteps)
+                : RunAdminTargetCleanupAsync(rule, action, cancellationToken);
         }
 
         if (AnyProcessRunning(rule.ProcessGuards))
@@ -331,6 +339,40 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             with { Freed = freed };
     }
 
+    private async Task<StepOutcome> RunAdminTargetCleanupAsync(ScanRule rule, CleanupAction action, CancellationToken cancellationToken)
+    {
+        if (!rule.CategoryId.Equals("windows", StringComparison.OrdinalIgnoreCase) || _adminRunner is null)
+        {
+            return Skip("Exec.SkipAdminMessage");
+        }
+
+        var targets = (action.Targets ?? Array.Empty<string>())
+            .Where(target => WindowsLeftoverTargets.Contains(target, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (targets.Count == 0)
+        {
+            return Skip("Exec.SkipProtectedMessage");
+        }
+
+        var freeBefore = FreeBytesOnSystemDrive();
+        var job = new AdminJob(
+            $"win-item-{DateTime.Now:yyyyMMdd-HHmmss}",
+            new[] { new AdminOperationRequest(AdminOperation.DeleteWindowsLeftovers, Paths: targets) });
+        var adminResult = await _adminRunner.RunAsync(job, cancellationToken).ConfigureAwait(false);
+        var freeAfter = FreeBytesOnSystemDrive();
+        var freed = freeBefore >= 0 && freeAfter > freeBefore ? freeAfter - freeBefore : 0;
+
+        if (adminResult.Success)
+        {
+            return Done(freed, "Exec.AdminDoneMessage");
+        }
+
+        var failing = adminResult.Operations.FirstOrDefault(result => !result.Success);
+        return Fail("Exec.AdminFailedMessage", failing is null ? adminResult.Log : failing.Message) with { Freed = freed };
+    }
+
+    private static IReadOnlyList<string> WindowsLeftoverTargets => new[] { SystemPaths.WinReAgent, SystemPaths.SysReset };
+
     private StepOutcome DeleteContents(ScanRule rule, CleanupAction action, CancellationToken cancellationToken)
     {
         var isTargetAllowed = CleanupPlanner.CreateTargetFilter(rule.CategoryId, _rules);
@@ -413,19 +455,24 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
 
     private AdminJob BuildWindowsAdminJob()
     {
-        return new AdminJob(
-            $"win-{DateTime.Now:yyyyMMdd-HHmmss}",
-            new AdminOperationRequest[]
-            {
-                new(AdminOperation.PowerCfgHibernateOff),
-                new(AdminOperation.DeleteWindowsLeftovers),
-                // DISM and cleanmgr run until they finish; the user can stop the job. cleanmgr
-                // runs unattended and the helper stops it only if it stops doing any work.
-                // No DISM "analyze" step: it only reports the component store size, frees
-                // nothing, and routinely took longer than the cleanup it precedes.
-                new(AdminOperation.DiskCleanup, TimeoutMinutes: AdminOperationRequest.NoTimeLimit),
-                new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: AdminOperationRequest.NoTimeLimit)
-            });
+        // Turning hibernation off disables hibernate and fast startup; the
+        // "windows" category warns about it (Warn.Hibernate). Skip it when
+        // hibernation is already off.
+        var operations = new List<AdminOperationRequest>();
+        if (SystemPaths.HibernationEnabled)
+        {
+            operations.Add(new(AdminOperation.PowerCfgHibernateOff));
+        }
+
+        operations.Add(new(AdminOperation.DeleteWindowsLeftovers));
+        // DISM and cleanmgr run until they finish; the user can stop the job. cleanmgr
+        // runs unattended and the helper stops it only if it stops doing any work.
+        // No DISM "analyze" step: it only reports the component store size, frees
+        // nothing, and routinely took longer than the cleanup it precedes.
+        operations.Add(new(AdminOperation.DiskCleanup, TimeoutMinutes: AdminOperationRequest.NoTimeLimit));
+        operations.Add(new(AdminOperation.DismCleanup, ResetBase: true, TimeoutMinutes: AdminOperationRequest.NoTimeLimit));
+
+        return new AdminJob($"win-{DateTime.Now:yyyyMMdd-HHmmss}", operations);
     }
 
     private static long FreeBytesOnSystemDrive()

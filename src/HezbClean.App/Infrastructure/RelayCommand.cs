@@ -58,6 +58,22 @@ public sealed class AsyncRelayCommand : ICommand
         {
             await _execute();
         }
+        catch (OperationCanceledException)
+        {
+            // cancellation is a normal outcome, not a failure
+        }
+        catch (Exception exception)
+        {
+            // async void: an escaping exception would crash the process.
+            // Surface it on the dispatcher so App's unhandled-exception
+            // handler logs it and keeps the app alive.
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher is not null)
+            {
+                _ = dispatcher.BeginInvoke(new Action(() =>
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw()));
+            }
+        }
         finally
         {
             _isRunning = false;

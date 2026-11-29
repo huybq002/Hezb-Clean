@@ -171,7 +171,7 @@ static AdminOperationResult RunOperation(AdminOperationRequest request, StringBu
         case AdminOperation.DiskCleanup:
             return RunDiskCleanup(log, request.TimeoutMinutes ?? 20);
         case AdminOperation.DeleteWindowsLeftovers:
-            return DeleteWindowsLeftovers(log);
+            return DeleteWindowsLeftovers(request.Paths, log);
         case AdminOperation.DefenderListThreats:
             return DefenderListThreats(log);
         case AdminOperation.DeleteThreatFiles:
@@ -356,9 +356,12 @@ static void AppendDrainedOutput(
     }
 }
 
-static AdminOperationResult DeleteWindowsLeftovers(StringBuilder log)
+static AdminOperationResult DeleteWindowsLeftovers(IReadOnlyList<string>? only, StringBuilder log)
 {
-    var targets = new[] { SystemPaths.WinReAgent, SystemPaths.SysReset };
+    // Paths (already validated) narrow the job to specific leftover folders.
+    var targets = new[] { SystemPaths.WinReAgent, SystemPaths.SysReset }
+        .Where(target => only is null || only.Count == 0 || only.Contains(target, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
     var deleted = 0;
     var missing = 0;
     var failed = 0;

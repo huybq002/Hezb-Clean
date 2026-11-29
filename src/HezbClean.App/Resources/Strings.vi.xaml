@@ -11,6 +11,13 @@
     <sys:String x:Key="Nav.Dashboard">Tổng quan</sys:String>
     <sys:String x:Key="Nav.Scan">Quét</sys:String>
     <sys:String x:Key="Nav.Results">Kết quả</sys:String>
+    <sys:String x:Key="Nav.Move">Di chuyển</sys:String>
+    <sys:String x:Key="Move.Title">Di chuyển thư mục</sys:String>
+    <sys:String x:Key="Move.Subtitle">Chuyển các thư mục lớn của ổ đã quét sang vị trí khác; junction giữ đường dẫn cũ vẫn dùng được.</sys:String>
+    <sys:String x:Key="Move.NoScan">Chưa có kết quả quét. Hãy quét một ổ dữ liệu để liệt kê thư mục.</sys:String>
+    <sys:String x:Key="Move.Empty">Không có thư mục nào có thể di chuyển trên ổ đã quét.</sys:String>
+    <sys:String x:Key="Move.SelectAll">Chọn tất cả</sys:String>
+    <sys:String x:Key="Move.CreatePlan">Tạo kế hoạch di chuyển</sys:String>
     <sys:String x:Key="Nav.Report">Báo cáo</sys:String>
     <sys:String x:Key="Nav.Settings">Cài đặt</sys:String>
 
@@ -213,7 +220,7 @@
     <sys:String x:Key="Act.Target.Detail">Xóa nội dung của thư mục đã chọn (giữ thư mục gốc).</sys:String>
     <sys:String x:Key="Act.Move.Detail">Di chuyển thư mục sang ổ đích và tạo junction tại vị trí cũ.</sys:String>
     <sys:String x:Key="Exec.MoveFailedMessage">Di chuyển thất bại.</sys:String>
-    <sys:String x:Key="Warn.Move">Dữ liệu được chuyển sang ổ khác; vị trí cũ vẫn dùng được qua junction.</sys:String>
+    <sys:String x:Key="Warn.Move">Dữ liệu được chuyển sang ổ khác; vị trí cũ vẫn dùng được qua junction. Hãy đóng chương trình đang dùng thư mục này trước. Thư mục hệ thống và chương trình sẽ bị từ chối.</sys:String>
 
     <sys:String x:Key="Warn.Browser">Trình duyệt sẽ được đóng trong lúc dọn và mở lại sau đó.</sys:String>
     <sys:String x:Key="Warn.Docker">Toàn bộ images, containers và volumes sẽ mất.</sys:String>
@@ -221,6 +228,7 @@
     <sys:String x:Key="Warn.AppData">Kiểm tra kỹ dữ liệu app trước khi xóa.</sys:String>
     <sys:String x:Key="Warn.Admin">Cần helper admin — hiện chưa bật, mục này sẽ bị bỏ qua.</sys:String>
     <sys:String x:Key="Warn.Dism">DISM /ResetBase sẽ không thể rollback Windows Update.</sys:String>
+    <sys:String x:Key="Warn.Hibernate">Tắt chế độ ngủ đông (đồng thời tắt Fast Startup) để xóa hiberfil.sys.</sys:String>
     <sys:String x:Key="Warn.Uninstall">Ứng dụng sẽ bị gỡ khỏi máy.</sys:String>
     <sys:String x:Key="Act.UninstallStore.Detail">Gỡ ứng dụng Store (Remove-AppxPackage).</sys:String>
     <sys:String x:Key="Act.UninstallWin32.Detail">Chạy trình gỡ cài đặt của ứng dụng.</sys:String>

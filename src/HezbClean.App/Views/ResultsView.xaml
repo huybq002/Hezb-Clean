@@ -187,49 +187,18 @@
         </Border>
 
         <Grid Grid.Row="2" Margin="0,14,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0" Margin="0,0,0,10"
-                  Visibility="{Binding HasDriveFolders, Converter={StaticResource BoolToVis}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{DynamicResource Results.MoveDestination}"
-                           Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <TextBox Grid.Column="1" Style="{StaticResource AppTextBox}"
-                         Text="{Binding MoveDestination, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="{DynamicResource Results.MoveDestinationHint}" />
-                <Button Grid.Column="2" Content="{DynamicResource Results.BrowseFolder}"
-                        Command="{Binding BrowseDestinationCommand}"
-                        Style="{StaticResource GhostButton}" Margin="8,0,0,0" />
-            </Grid>
-
-            <TextBlock Grid.Row="0" Text="{DynamicResource Results.MoveDestinationInvalid}"
-                       Style="{StaticResource Muted}"
-                       Foreground="{DynamicResource RedBrush}"
-                       Margin="0,0,0,10"
-                       HorizontalAlignment="Left"
-                       Visibility="{Binding MoveDestinationValid, Converter={StaticResource InverseBoolToVisibility}}" />
-
-            <Grid Grid.Row="1">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="{DynamicResource Results.SelectSafe}" Command="{Binding SelectSafeCommand}"
-                            Style="{StaticResource GhostButton}" />
-                    <Button Content="{DynamicResource Results.ClearSelection}" Command="{Binding ClearSelectionCommand}"
-                            Style="{StaticResource GhostButton}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock Text="{Binding SelectedSummary}" Style="{StaticResource Muted}"
-                               VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <Button Content="{DynamicResource Results.Delete}" Command="{Binding DeleteCommand}"
-                            Style="{StaticResource PrimaryButton}" />
-                </StackPanel>
-            </Grid>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="{DynamicResource Results.SelectSafe}" Command="{Binding SelectSafeCommand}"
+                        Style="{StaticResource GhostButton}" />
+                <Button Content="{DynamicResource Results.ClearSelection}" Command="{Binding ClearSelectionCommand}"
+                        Style="{StaticResource GhostButton}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <TextBlock Text="{Binding SelectedSummary}" Style="{StaticResource Muted}"
+                           VerticalAlignment="Center" Margin="0,0,14,0" />
+                <Button Content="{DynamicResource Results.Delete}" Command="{Binding DeleteCommand}"
+                        Style="{StaticResource PrimaryButton}" />
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

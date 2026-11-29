@@ -26,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\HezbClean.Core\HezbClean.Core.csproj" />
     <ProjectReference Include="..\..\src\HezbClean.Booster\HezbClean.Booster.csproj" />
+    <ProjectReference Include="..\..\src\HezbClean.App\HezbClean.App.csproj" />
   </ItemGroup>
 
 </Project>

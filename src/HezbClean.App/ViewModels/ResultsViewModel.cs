@@ -182,27 +182,22 @@ public enum ResultsFilter
 public sealed class ResultsViewModel : ObservableObject
 {
     private readonly List<CategoryRowViewModel> _allRows = new();
-    private readonly string _relocateRoot;
     private ScanResult? _result;
     private ResultsFilter _filter = ResultsFilter.All;
     private string _searchText = string.Empty;
     private string _lastScanText = string.Empty;
     private string _totalText = "—";
     private string _filesText = "—";
-    private string _moveDestination = string.Empty;
     private int _selectedCount;
     private long _selectedBytes;
     private bool _bulkSelecting;
 
-    public ResultsViewModel(string? relocateRoot = null)
+    public ResultsViewModel()
     {
-        _relocateRoot = string.IsNullOrWhiteSpace(relocateRoot) ? AppRoot.Moved : relocateRoot;
-        _moveDestination = _relocateRoot;
         Rows = new System.Collections.ObjectModel.ObservableCollection<CategoryRowViewModel>();
-        DeleteCommand = new RelayCommand(DeleteSelected, () => SelectedCount > 0 && MoveDestinationValid);
+        DeleteCommand = new RelayCommand(DeleteSelected, () => SelectedCount > 0);
         SelectSafeCommand = new RelayCommand(SelectSafe);
         ClearSelectionCommand = new RelayCommand(ClearSelection);
-        BrowseDestinationCommand = new RelayCommand(BrowseDestination);
     }
 
     public event Action<CategoryRowViewModel>? DetailsRequested;
@@ -267,49 +262,9 @@ public sealed class ResultsViewModel : ObservableObject
     public bool HasData => _result is not null;
     public string EmptyStateText => HasData ? LocalizationService.T("Results.Empty") : LocalizationService.T("Results.NoScan");
 
-    public string MoveDestination
-    {
-        get => _moveDestination;
-        set
-        {
-            if (SetProperty(ref _moveDestination, value))
-            {
-                OnPropertyChanged(nameof(MoveDestinationValid));
-                (DeleteCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            }
-        }
-    }
-
-    public bool HasDriveFolders => _allRows.Any(row => row.IsDriveFolder);
-
-    /// <summary>Resolved move destination (falls back to the relocate root).</summary>
-    public string MoveDestinationRoot => ResolveMoveDestination();
-
-    public bool MoveDestinationValid
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(_moveDestination))
-            {
-                return true;
-            }
-
-            try
-            {
-                var full = System.IO.Path.GetFullPath(_moveDestination);
-                return !full.Equals(System.IO.Path.GetPathRoot(full), StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
-
     public ICommand DeleteCommand { get; }
     public ICommand SelectSafeCommand { get; }
     public ICommand ClearSelectionCommand { get; }
-    public ICommand BrowseDestinationCommand { get; }
 
     public void Load(ScanResult result)
     {
@@ -322,6 +277,12 @@ public sealed class ResultsViewModel : ObservableObject
         _bulkSelecting = true;
         foreach (var category in result.Categories)
         {
+            // Drive folders are handled by the Move tab, not the cleanup results.
+            if (CleanupPlanner.IsDriveFolderCategory(category.Id))
+            {
+                continue;
+            }
+
             var row = new CategoryRowViewModel(category);
             row.DetailsCommand = new RelayCommand(() => DetailsRequested?.Invoke(row));
 
@@ -378,7 +339,6 @@ public sealed class ResultsViewModel : ObservableObject
         ApplyFilter();
         UpdateSelection();
         OnPropertyChanged(nameof(HasData));
-        OnPropertyChanged(nameof(HasDriveFolders));
         OnPropertyChanged(nameof(EmptyStateText));
     }
 
@@ -450,7 +410,6 @@ public sealed class ResultsViewModel : ObservableObject
     private void DeleteSelected()
     {
         var preview = _result?.IsPreview ?? false;
-        var destination = ResolveMoveDestination();
         var actions = new List<CleanupAction>();
 
         foreach (var row in _allRows)
@@ -482,19 +441,6 @@ public sealed class ResultsViewModel : ObservableObject
                         actions.Add(appAction);
                     }
                 }
-                else if (CleanupPlanner.IsDriveFolderCategory(row.Id))
-                {
-                    if (CleanupPlanner.CreateMoveAction(
-                            row.Category,
-                            row.Category.Path,
-                            row.Category.SizeBytes,
-                            preview,
-                            destination,
-                            RuleCatalog.Default) is { } moveAction)
-                    {
-                        actions.Add(moveAction);
-                    }
-                }
                 else
                 {
                     actions.AddRange(CleanupPlanner.CreateActions(new[] { row.Category }, preview, RuleCatalog.Default));
@@ -508,37 +454,6 @@ public sealed class ResultsViewModel : ObservableObject
         }
 
         DeleteRequested?.Invoke(actions, preview);
-    }
-
-    private string ResolveMoveDestination()
-    {
-        if (!string.IsNullOrWhiteSpace(_moveDestination))
-        {
-            try
-            {
-                return System.IO.Path.GetFullPath(_moveDestination);
-            }
-            catch
-            {
-                // fall through to the default below
-            }
-        }
-
-        return _relocateRoot;
-    }
-
-    private void BrowseDestination()
-    {
-        var dialog = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = LocalizationService.T("Results.ChooseMoveDestination"),
-            Multiselect = false
-        };
-
-        if (dialog.ShowDialog() == true)
-        {
-            MoveDestination = dialog.FolderName;
-        }
     }
 
     private void ApplyFilter()

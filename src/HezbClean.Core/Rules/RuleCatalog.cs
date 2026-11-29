@@ -236,7 +236,7 @@ public sealed class RuleCatalog
                 Array.Empty<string>(),
                 "Act.Windows.Title",
                 "Act.Windows.Detail",
-                new[] { "Warn.Admin", "Warn.Dism" },
+                new[] { "Warn.Admin", "Warn.Dism", "Warn.Hibernate" },
                 false)
         };
     }
