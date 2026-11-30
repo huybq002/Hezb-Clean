@@ -4,7 +4,7 @@
 
     <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Windows disk care</sys:String>
-    <sys:String x:Key="App.Version">Version 1.0</sys:String>
+    <sys:String x:Key="App.Version">Version {0}</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
     <sys:String x:Key="App.DemoTitle">Preview run · nothing was changed on disk</sys:String>
 
@@ -121,6 +121,7 @@
     <sys:String x:Key="Exec.SkipPreviewMessage">Skipped: preview run (no changes made).</sys:String>
     <sys:String x:Key="Exec.SkipProcessMessage">Skipped: a related app is running.</sys:String>
     <sys:String x:Key="Exec.SkipMissingMessage">Skipped: folder not found.</sys:String>
+    <sys:String x:Key="Exec.DeleteFailedMessage">Failed: files could not be deleted.</sys:String>
     <sys:String x:Key="Exec.SkipProtectedMessage">Skipped: protected system path.</sys:String>
     <sys:String x:Key="Exec.AdminDoneMessage">Admin helper completed.</sys:String>
     <sys:String x:Key="Exec.AdminFailedMessage">Admin helper did not finish.</sys:String>

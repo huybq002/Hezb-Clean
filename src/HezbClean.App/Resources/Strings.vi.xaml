@@ -4,7 +4,7 @@
 
     <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Chăm sóc ổ đĩa Windows</sys:String>
-    <sys:String x:Key="App.Version">Phiên bản 1.0</sys:String>
+    <sys:String x:Key="App.Version">Phiên bản {0}</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
     <sys:String x:Key="App.DemoTitle">Chạy thử xem trước · chưa thay đổi gì trên đĩa</sys:String>
 
@@ -121,6 +121,7 @@
     <sys:String x:Key="Exec.SkipPreviewMessage">Bỏ qua: chạy xem trước (không thay đổi gì).</sys:String>
     <sys:String x:Key="Exec.SkipProcessMessage">Bỏ qua: ứng dụng liên quan đang chạy.</sys:String>
     <sys:String x:Key="Exec.SkipMissingMessage">Bỏ qua: không tìm thấy thư mục.</sys:String>
+    <sys:String x:Key="Exec.DeleteFailedMessage">Thất bại: không xóa được tệp.</sys:String>
     <sys:String x:Key="Exec.SkipProtectedMessage">Bỏ qua: đường dẫn hệ thống được bảo vệ.</sys:String>
     <sys:String x:Key="Exec.AdminDoneMessage">Đã chạy helper admin.</sys:String>
     <sys:String x:Key="Exec.AdminFailedMessage">Helper admin không hoàn tất.</sys:String>

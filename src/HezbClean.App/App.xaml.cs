@@ -54,6 +54,18 @@ public partial class App : Application
             return;
         }
 
+        // One main window at a time: two instances would both run Booster tweaks
+        // and cleanups against the same journal and data folder.
+        _instanceMutex = new Mutex(true, InstanceMutexName, out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            ActivateRunningInstance();
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            Shutdown();
+            return;
+        }
+
         // Link Guard was enabled from an older build or another folder: point the
         // Windows registration at this install (and its fast launcher).
         try
@@ -99,10 +111,48 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         (MainWindow?.DataContext as MainViewModel)?.ShutdownBooster();
+        _instanceMutex?.Dispose();
         base.OnExit(e);
     }
 
-        internal static void LogError(Exception? exception)
+    private const string InstanceMutexName = @"Local\HezbClean.MainInstance";
+
+    private static Mutex? _instanceMutex;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    /// <summary>Brings the window of the already running instance to the front.</summary>
+    private static void ActivateRunningInstance()
+    {
+        try
+        {
+            var current = System.Diagnostics.Process.GetCurrentProcess();
+            foreach (var other in System.Diagnostics.Process.GetProcessesByName(current.ProcessName))
+            {
+                using (other)
+                {
+                    if (other.Id == current.Id || other.MainWindowHandle == IntPtr.Zero)
+                    {
+                        continue;
+                    }
+
+                    ShowWindow(other.MainWindowHandle, 9); // SW_RESTORE
+                    SetForegroundWindow(other.MainWindowHandle);
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // best effort: the second instance still exits
+        }
+    }
+
+    internal static void LogError(Exception? exception)
     {
         if (exception is null)
         {

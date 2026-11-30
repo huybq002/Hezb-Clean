@@ -327,7 +327,10 @@ public sealed class ResultsViewModel : ObservableObject
 
             if (category.Safety != SafetyLevel.Keep &&
                 category.Items.Count == 1 &&
-                !category.Id.Equals("apps", StringComparison.OrdinalIgnoreCase))
+                !category.Id.Equals("apps", StringComparison.OrdinalIgnoreCase) &&
+                // Catalog categories keep their own name ("Docker data"), not the
+                // name of the one folder found (e.g. "disk").
+                RuleCatalog.Default.GetRule(category.Id) is null)
             {
                 row.SetSingleItem(category.Items[0]);
             }

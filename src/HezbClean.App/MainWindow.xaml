@@ -98,7 +98,7 @@
                         <Button Content="EN" Command="{Binding SetLanguageCommand}" CommandParameter="en-US"
                                 Style="{StaticResource GhostButton}" FontWeight="SemiBold" />
                     </StackPanel>
-                    <TextBlock Text="{DynamicResource App.Version}" Style="{StaticResource Tiny}" />
+                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource Tiny}" />
                 </StackPanel>
             </Grid>
         </Border>

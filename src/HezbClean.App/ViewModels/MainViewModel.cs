@@ -328,8 +328,14 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Sidebar footer; the number comes from the assembly so it cannot drift from the build.</summary>
+    public string VersionText => string.Format(
+        LocalizationService.T("App.Version"),
+        System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?");
+
     private void BuildViewModels()
     {
+        OnPropertyChanged(nameof(VersionText));
         BuildScanFlow();
         BuildRunAndSettings();
 

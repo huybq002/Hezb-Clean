@@ -57,7 +57,7 @@
     <ApplicationIcon>Assets\hezb.ico</ApplicationIcon>
     <AssemblyTitle>Hezb Cleaner</AssemblyTitle>
     <Product>Hezb Cleaner</Product>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
 
 </Project>

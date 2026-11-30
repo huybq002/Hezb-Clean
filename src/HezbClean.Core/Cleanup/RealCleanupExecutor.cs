@@ -382,6 +382,12 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             RelaunchBrowsers(relaunch);
         }
 
+        // Every root failed and nothing was freed: that is a failure, not "Processed".
+        if (rootFailures > 0 && actionFreed == 0)
+        {
+            return Fail("Exec.DeleteFailedMessage") with { ExtraFailures = 0 };
+        }
+
         var outcome = protectedRoot && actionFreed == 0
             ? Skip("Exec.SkipProtectedMessage")
             : Done(actionFreed);
