@@ -89,6 +89,27 @@
                 </StackPanel>
             </Border>
 
+            <!-- Background (tray) -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Settings.Background}" Style="{StaticResource SectionTitle}" />
+                    <CheckBox IsChecked="{Binding RunInBackground}" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.RunInBackground}" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{DynamicResource Settings.RunInBackgroundHint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" MaxWidth="680" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox IsChecked="{Binding StartWithWindows}" IsEnabled="{Binding RunInBackground}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.StartWithWindows}" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{DynamicResource Settings.StartWithWindowsHint}" Style="{StaticResource Tiny}"
+                                       TextWrapping="Wrap" MaxWidth="680" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource WarningCallout}" Margin="0,14,0,0" Padding="16">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72E;" Style="{StaticResource IconGlyph}" FontSize="18"

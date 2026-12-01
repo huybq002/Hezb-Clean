@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- WinForms is only used for the tray icon: keep WPF's names unambiguous. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HezbClean.Core\HezbClean.Core.csproj" />
     <ProjectReference Include="..\HezbClean.Booster\HezbClean.Booster.csproj" />
     <ProjectReference Include="..\HezbClean.Elevated\HezbClean.Elevated.csproj" ReferenceOutputAssembly="false" />
@@ -54,6 +60,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- Notification-area icon (NotifyIcon) so Boost keeps watching for games in the background. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\hezb.ico</ApplicationIcon>
     <AssemblyTitle>Hezb Cleaner</AssemblyTitle>
     <Product>Hezb Cleaner</Product>

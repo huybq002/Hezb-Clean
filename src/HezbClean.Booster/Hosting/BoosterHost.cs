@@ -202,7 +202,7 @@ public sealed class BoosterHost : IDisposable
         var game = new GameEntry
         {
             ExePath = Path.GetFullPath(exePath),
-            DisplayName = Path.GetFileNameWithoutExtension(exePath),
+            DisplayName = HezbClean.Booster.Platform.Games.GameNames.For(exePath),
         };
         _settings.Games.Add(game);
         Save();

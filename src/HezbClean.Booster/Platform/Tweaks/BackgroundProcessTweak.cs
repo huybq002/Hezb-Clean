@@ -93,10 +93,13 @@ public sealed partial class BackgroundProcessTweak : ITweak
     {
         if (_mode == BackgroundMode.Deprioritize)
         {
+            // Trimming working sets only helps when RAM is short; with RAM to spare it just makes the
+            // trimmed apps page back in (stutter) when the player alt-tabs.
+            var trim = MemoryIsLow();
             foreach (var t in _pending.Lowered)
             {
                 if (!SameProcess(t.Pid, t.StartTicks)) continue;
-                SetPriorityAndTrim(t.Pid);
+                SetPriorityAndTrim(t.Pid, trim);
             }
 
             return;
@@ -146,7 +149,8 @@ public sealed partial class BackgroundProcessTweak : ITweak
             if (PathNormalizer.TryNormalize(exe) is { } n && normalized.Contains(n)) gamePids.Add(pid);
 
         var skip = _provider.WithDescendants(gamePids);
-        var classify = new ClassifyContext(skip, new HashSet<int>(), _provider.AntivirusExeNames(),
+        // Apps using audio (voice chat, music, OBS) are protected: slowing them makes calls crackle.
+        var classify = new ClassifyContext(skip, HezbClean.Booster.Platform.Audio.AudioSessions.ActivePids(), _provider.AntivirusExeNames(),
             ctx.ConsoleUserSid ?? "", ctx.Settings.AutoCloseAdded, ctx.Settings.AutoCloseRemoved);
         var classifier = new ProcessClassifier(_rules);
         return _provider.Snapshot(skip).Where(p => classifier.Classify(p, classify) == wanted).ToList();
@@ -206,12 +210,9 @@ public sealed partial class BackgroundProcessTweak : ITweak
             if (SameProcess(app.Pid, app.StartTicks)) return; // never closed
             if (!File.Exists(app.Path)) return;
             if (Process.GetProcesses().Any(x => SafeName(x) == Path.GetFileNameWithoutExtension(app.Path))) return;
-            Process.Start(new ProcessStartInfo(app.Path)
-            {
-                Arguments = app.Arguments,
-                WorkingDirectory = Path.GetDirectoryName(app.Path) ?? "",
-                UseShellExecute = true,
-            });
+            // As the user, never as admin when the app was restarted elevated.
+            if (!UnelevatedLauncher.Start(app.Path, app.Arguments, Path.GetDirectoryName(app.Path)))
+                _log?.LogWarning("Could not reopen {Path}", app.Path);
         }
         catch (Exception e)
         {
@@ -263,17 +264,43 @@ public sealed partial class BackgroundProcessTweak : ITweak
         finally { CloseHandle(h); }
     }
 
-    private static void SetPriorityAndTrim(int pid)
+    private static void SetPriorityAndTrim(int pid, bool trim)
     {
         var h = OpenProcess(SetInformation | SetQuota, false, (uint)pid);
         if (h == 0) return;
         try
         {
             SetPriorityClass(h, BelowNormal);
-            EmptyWorkingSet(h);
+            if (trim) EmptyWorkingSet(h);
         }
         finally { CloseHandle(h); }
     }
+
+    /// <summary>Memory load at or above 85 %, or under 1.5 GB available.</summary>
+    internal static bool MemoryIsLow()
+    {
+        var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        if (!GlobalMemoryStatusEx(ref status)) return false;
+        return status.MemoryLoad >= 85 || status.AvailablePhysical < 1536UL * 1024 * 1024;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhysical;
+        public ulong AvailablePhysical;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);

@@ -8,6 +8,9 @@ public sealed class ProcessClassifier(ProcessRules rules)
 {
     private const string SelfPrefix = "hezbbooster";
 
+    // The booster runs inside Hezb Cleaner (HezbClean.App) and its helpers: never slow those down.
+    private const string AppPrefix = "hezbclean";
+
     public ProcessCategory Classify(ProcessInfo p, ClassifyContext ctx)
     {
         var name = ProcessRules.NormalizeName(p.Name);
@@ -34,7 +37,7 @@ public sealed class ProcessClassifier(ProcessRules rules)
 
         if (rules.ProtectedNames.Contains(name) || rules.ImeNames.Contains(name)
             || rules.AntiCheatNames.Contains(name) || rules.LauncherNames.Contains(name)) return true;
-        if (name.StartsWith(SelfPrefix, StringComparison.Ordinal)) return true;
+        if (name.StartsWith(SelfPrefix, StringComparison.Ordinal) || name.StartsWith(AppPrefix, StringComparison.Ordinal)) return true;
         if (Contains(ctx.AntivirusExeNames, name)) return true;
 
         if (ctx.GameAndChildPids.Contains(p.Pid) || ctx.AudioPids.Contains(p.Pid)) return true;

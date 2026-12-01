@@ -33,31 +33,30 @@ public sealed partial class ProcessWatcher : IProcessLiveness
         }
     }
 
+    /// <summary>
+    /// Runs every 2 s while the app is open, also during a match. One NtQuerySystemInformation call
+    /// returns every PID with its creation time (no handle per process); the image path is queried
+    /// only for processes not seen before. Falls back to Process.GetProcesses if that call fails.
+    /// </summary>
     public IReadOnlyList<(int Pid, string ExePath)> Snapshot()
     {
         var result = new List<(int, string)>();
         var seen = new HashSet<int>();
         lock (_gate)
         {
-            foreach (var p in Process.GetProcesses())
+            foreach (var (pid, start) in Enumerate())
             {
-                using (p)
+                seen.Add(pid);
+                if (pid <= 4) continue;
+
+                if (!_paths.TryGetValue(pid, out var known) || known.Start != start)
                 {
-                    seen.Add(p.Id);
-                    if (p.Id <= 4) continue;
-                    DateTime start;
-                    try { start = p.StartTime; }
-                    catch { continue; }
-
-                    if (!_paths.TryGetValue(p.Id, out var known) || known.Start != start)
-                    {
-                        var path = QueryImagePath(p.Id);
-                        known = (start, path ?? "");
-                        _paths[p.Id] = known;
-                    }
-
-                    if (known.Path.Length > 0) result.Add((p.Id, known.Path));
+                    var path = QueryImagePath(pid);
+                    known = (start, path ?? "");
+                    _paths[pid] = known;
                 }
+
+                if (known.Path.Length > 0) result.Add((pid, known.Path));
             }
 
             foreach (var gone in _paths.Keys.Where(k => !seen.Contains(k)).ToList()) _paths.Remove(gone);
@@ -65,6 +64,67 @@ public sealed partial class ProcessWatcher : IProcessLiveness
 
         return result;
     }
+
+    private static List<(int Pid, DateTime Start)> Enumerate()
+    {
+        var fast = NativeSnapshot();
+        if (fast is not null) return fast;
+
+        var list = new List<(int, DateTime)>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                try { list.Add((p.Id, p.StartTime)); }
+                catch { /* exited or protected */ }
+            }
+        }
+        return list;
+    }
+
+    private const int SystemProcessInformation = 5;
+    private const int StatusInfoLengthMismatch = unchecked((int)0xC0000004);
+
+    /// <summary>SYSTEM_PROCESS_INFORMATION walk (x64 layout); null when unavailable.</summary>
+    internal static unsafe List<(int Pid, DateTime Start)>? NativeSnapshot()
+    {
+        if (IntPtr.Size != 8) return null;
+        var size = 512 * 1024;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                var status = NtQuerySystemInformation(SystemProcessInformation, buffer, size, out var needed);
+                if (status == StatusInfoLengthMismatch)
+                {
+                    size = Math.Max(size * 2, needed + 64 * 1024);
+                    continue;
+                }
+                if (status != 0) return null;
+
+                var list = new List<(int, DateTime)>(400);
+                var entry = (byte*)buffer;
+                while (true)
+                {
+                    var next = *(uint*)entry;
+                    var createTime = *(long*)(entry + 0x20);
+                    var pid = (int)(long)*(nint*)(entry + 0x50);
+                    // Idle (0) and System (4) have no creation time.
+                    var start = createTime > 0 ? DateTime.FromFileTime(createTime) : DateTime.MinValue;
+                    list.Add((pid, start));
+                    if (next == 0) break;
+                    entry += next;
+                }
+                return list;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        return null;
+    }
+
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtQuerySystemInformation(int infoClass, IntPtr buffer, int length, out int returnLength);
 
     private static string? QueryImagePath(int pid)
     {

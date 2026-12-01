@@ -24,6 +24,16 @@ public partial class MainWindow : Window
     /// </summary>
     protected override void OnClosing(CancelEventArgs e)
     {
+        // Background mode: closing hides the window; Boost keeps watching for games and a running
+        // cleanup goes on. Exit from the tray menu really quits.
+        if (!App.QuitRequested && DataContext is MainViewModel { StayInBackgroundOnClose: true } && App.Background is { } tray)
+        {
+            e.Cancel = true;
+            Hide();
+            tray.NotifyHidden();
+            return;
+        }
+
         if (DataContext is MainViewModel { IsCleaning: true } viewModel)
         {
             e.Cancel = true;

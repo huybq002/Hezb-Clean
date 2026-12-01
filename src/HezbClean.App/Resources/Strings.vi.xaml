@@ -169,6 +169,15 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Tự quét nhanh ổ đã chọn theo chu kỳ.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Tắt</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Mỗi {0} giờ</sys:String>
+    <sys:String x:Key="Settings.Background">Chạy nền</sys:String>
+    <sys:String x:Key="Settings.RunInBackground">Tiếp tục chạy ở khay hệ thống</sys:String>
+    <sys:String x:Key="Settings.RunInBackgroundHint">Đóng cửa sổ thì Hezb Cleaner vẫn nằm cạnh đồng hồ để tự Tăng tốc khi bạn mở game. Chỉ khi Tăng tốc đã có game. Thoát hẳn bằng biểu tượng ở khay.</sys:String>
+    <sys:String x:Key="Settings.StartWithWindows">Khởi động cùng Windows</sys:String>
+    <sys:String x:Key="Settings.StartWithWindowsHint">Tự chạy ẩn ở khay khi bạn đăng nhập, để Tăng tốc sẵn sàng trước khi mở game.</sys:String>
+    <sys:String x:Key="Tray.Open">Mở Hezb Cleaner</sys:String>
+    <sys:String x:Key="Tray.Exit">Thoát</sys:String>
+    <sys:String x:Key="Tray.HiddenTitle">Hezb Cleaner vẫn đang chạy</sys:String>
+    <sys:String x:Key="Tray.HiddenBody">Tăng tốc sẽ tự bật khi bạn mở game. Bấm chuột phải vào biểu tượng này để thoát.</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Luôn dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">Đây là nguyên tắc cố định của Hezb Cleaner: không xóa khi chưa xác nhận.</sys:String>
     <sys:String x:Key="Settings.Save">Lưu cài đặt</sys:String>

@@ -122,7 +122,7 @@ public sealed partial class RefreshService
             .Where(p => PathNormalizer.TryNormalize(p.ExePath) is { } n && games.Contains(n))
             .Select(p => p.Pid);
         var skip = _provider.WithDescendants(gamePids);
-        var ctx = new ClassifyContext(skip, new HashSet<int>(), _provider.AntivirusExeNames(),
+        var ctx = new ClassifyContext(skip, HezbClean.Booster.Platform.Audio.AudioSessions.ActivePids(), _provider.AntivirusExeNames(),
             _sid.Get() ?? "", settings.AutoCloseAdded, settings.AutoCloseRemoved);
         var classifier = new ProcessClassifier(_rules);
 
@@ -216,9 +216,8 @@ public sealed partial class RefreshService
                 finally { p.Dispose(); }
             }
 
-            Thread.Sleep(1500);
-            if (Process.GetProcessesByName("explorer").Length == 0)
-                Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+            // Windows restarts the shell itself; start it only if it did not, and never as admin.
+            HezbClean.Booster.Platform.Processes.UnelevatedLauncher.EnsureExplorer(TimeSpan.FromSeconds(6));
             return true;
         }
         catch { return false; }

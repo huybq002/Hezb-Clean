@@ -738,7 +738,14 @@ public sealed class BoosterViewModel : ObservableObject
                 return;
             }
 
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas" });
+            // The new copy waits for this one to exit (single instance, one booster at a time).
+            Process.Start(new ProcessStartInfo(exe)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                Arguments = $"--after={Environment.ProcessId}",
+            });
+            HezbClean.App.Services.BackgroundMode.ReleaseInstanceLock();
             Application.Current.Shutdown();
         }
         catch (System.ComponentModel.Win32Exception)

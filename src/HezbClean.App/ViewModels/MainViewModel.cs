@@ -243,6 +243,12 @@ public sealed class MainViewModel : ObservableObject
     private LinkGuardViewModel LinkGuardVM { get; set; } = null!;
     private BoosterViewModel BoosterVM { get; set; } = null!;
 
+    /// <summary>
+    /// Closing the window keeps the app in the tray when background mode is on and Boost has games to
+    /// watch for (without games there is nothing to do in the background).
+    /// </summary>
+    public bool StayInBackgroundOnClose => _settings.RunInBackground && BoosterVM is { HasNoGames: false };
+
     /// <summary>App exit: restores session tweaks the Booster applied. Bounded so exit never hangs.</summary>
     public void ShutdownBooster()
     {

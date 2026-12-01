@@ -18,6 +18,8 @@ public sealed class SettingsViewModel : ObservableObject
     private ThemeMode _theme;
     private double _parallelism;
     private int _scheduledScanHours;
+    private bool _runInBackground;
+    private bool _startWithWindows;
     private string _savedMessage = string.Empty;
 
     public SettingsViewModel(SettingsService settingsService, AppSettings settings, Action<AppSettings>? onSaved)
@@ -30,6 +32,8 @@ public sealed class SettingsViewModel : ObservableObject
         _theme = ThemeService.Parse(settings.Theme);
         _parallelism = Math.Clamp(settings.Parallelism, 1, 8);
         _scheduledScanHours = Math.Clamp(settings.ScheduledScanHours, 0, 24);
+        _runInBackground = settings.RunInBackground;
+        _startWithWindows = settings.StartWithWindows;
 
         ScheduledOptions = new[] { 0, 1, 4, 8, 12, 24 }
             .Select(hours => new ScheduleOptionViewModel(
@@ -41,6 +45,24 @@ public sealed class SettingsViewModel : ObservableObject
 
         SaveCommand = new RelayCommand(Save);
         OpenLogsCommand = new RelayCommand(OpenLogs);
+    }
+
+    public bool RunInBackground
+    {
+        get => _runInBackground;
+        set
+        {
+            if (SetProperty(ref _runInBackground, value) && !value)
+            {
+                StartWithWindows = false; // starting hidden makes no sense without background mode
+            }
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set => SetProperty(ref _startWithWindows, value);
     }
 
     public string Title => LocalizationService.T("Settings.Title");
@@ -141,6 +163,9 @@ public sealed class SettingsViewModel : ObservableObject
         _settings.Theme = Theme.ToString();
         _settings.Parallelism = (int)Math.Round(Parallelism);
         _settings.ScheduledScanHours = ScheduledScanHours;
+        _settings.RunInBackground = RunInBackground;
+        _settings.StartWithWindows = RunInBackground && StartWithWindows;
+        HezbClean.App.Services.BackgroundMode.SetStartWithWindows(_settings.StartWithWindows);
 
         _settingsService.Save(_settings);
         SavedMessage = LocalizationService.T("Settings.Saved");

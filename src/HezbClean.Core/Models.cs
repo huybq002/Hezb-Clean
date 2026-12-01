@@ -102,4 +102,10 @@ public sealed class AppSettings
     public int Parallelism { get; set; } = 4;
     public string RelocateRoot { get; set; } = HezbClean.Core.AppRoot.Moved;
     public int ScheduledScanHours { get; set; }
+
+    /// <summary>Closing the window keeps the app in the notification area (Boost watches for games).</summary>
+    public bool RunInBackground { get; set; } = true;
+
+    /// <summary>Start in the notification area when Windows starts (current user).</summary>
+    public bool StartWithWindows { get; set; }
 }

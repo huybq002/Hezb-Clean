@@ -10,7 +10,9 @@
     "rtkauduservice64", "rtkauduservice", "rtkngui64", "rtkngui", "ravbg64", "ravcpl64", "realtekaudioservice",
     "syntpenh", "syntpenhservice", "etdctrl", "etdservice", "radeonsoftware", "amdrssrcext", "cncmd", "amddvr",
     "wavesaudioservice", "wavessyssvc64", "dolbyaudio", "nahimicservice", "nahimicsvc64", "nahimicsvc32",
-    "hezbbooster"
+    "hezbbooster", "hezbclean.app", "hezbclean.elevated", "hezbclean.link",
+    "discord", "discordptb", "discordcanary", "obs64", "obs32", "obs", "streamlabs obs", "streamlabs",
+    "teamspeak3", "ts3client_win64", "ts3client_win32", "mumble"
   ],
   "protectedCompanies": [
     "Realtek", "Synaptics", "ELAN", "Dell", "HP", "Lenovo", "ASUS", "MSI", "Acer", "Intel", "NVIDIA", "AMD",

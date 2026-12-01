@@ -9,6 +9,14 @@ using HezbClean.App.ViewModels;
 
 public partial class App : Application
 {
+    private BackgroundMode? _background;
+
+    /// <summary>The user chose Exit (tray menu): closing the window really quits.</summary>
+    public static bool QuitRequested { get; private set; }
+
+    /// <summary>Tray icon of the running app (null in the link-check and uninstall modes).</summary>
+    public static BackgroundMode? Background => (Current as App)?._background;
+
     public App()
     {
         DispatcherUnhandledException += (_, args) =>
@@ -36,6 +44,7 @@ public partial class App : Application
             try
             {
                 HezbClean.Core.LinkGuard.BrowserIntegration.Unregister();
+                BackgroundMode.SetStartWithWindows(false);
             }
             catch
             {
@@ -72,6 +81,17 @@ public partial class App : Application
             // registry unavailable: protection keeps using the old command
         }
 
+        // "Restart as admin" starts this copy before the old one has exited: wait for it.
+        WaitForPreviousCopy(e.Args);
+
+        _background = BackgroundMode.Start(ShowMainWindow, QuitFromTray);
+        if (_background is null)
+        {
+            // Already running (maybe only in the tray): it was asked to show its window.
+            Shutdown();
+            return;
+        }
+
         var viewModel = new MainViewModel(settingsService, settings);
         var window = new MainWindow { DataContext = viewModel };
 
@@ -84,7 +104,13 @@ public partial class App : Application
             }
         }
 
-        window.Show();
+        // Started with Windows: stay in the notification area until the user opens the app.
+        var startHidden = settings.RunInBackground &&
+                          e.Args.Any(argument => argument.Equals(BackgroundMode.TrayArgument, StringComparison.OrdinalIgnoreCase));
+        if (!startHidden)
+        {
+            window.Show();
+        }
 
         var driveArgument = e.Args.FirstOrDefault(argument =>
             argument.StartsWith("--drive=", StringComparison.OrdinalIgnoreCase));
@@ -103,7 +129,66 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         (MainWindow?.DataContext as MainViewModel)?.ShutdownBooster();
+        _background?.Dispose();
         base.OnExit(e);
+    }
+
+    private void ShowMainWindow()
+    {
+        if (MainWindow is not { } window)
+        {
+            return;
+        }
+
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+    }
+
+    private void QuitFromTray()
+    {
+        QuitRequested = true;
+        if (MainWindow is not { } window)
+        {
+            Shutdown();
+            return;
+        }
+
+        ShowMainWindow(); // a running cleanup asks first; the question needs a visible window
+        window.Close();
+
+        // Still open: the user chose to keep a cleanup running.
+        if (window.IsVisible)
+        {
+            QuitRequested = false;
+        }
+    }
+
+    private static void WaitForPreviousCopy(string[] args)
+    {
+        var argument = args.FirstOrDefault(a => a.StartsWith("--after=", StringComparison.OrdinalIgnoreCase));
+        if (argument is null || !int.TryParse(argument["--after=".Length..], out var pid))
+        {
+            return;
+        }
+
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(pid);
+            previous.WaitForExit(15000);
+        }
+        catch
+        {
+            // already gone
+        }
     }
 
         internal static void LogError(Exception? exception)

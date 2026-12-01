@@ -169,6 +169,15 @@
     <sys:String x:Key="Settings.ScheduledScanHint">Automatically run a quick scan of the selected drive.</sys:String>
     <sys:String x:Key="Settings.ScheduledOff">Off</sys:String>
     <sys:String x:Key="Settings.ScheduledEvery">Every {0} h</sys:String>
+    <sys:String x:Key="Settings.Background">Background</sys:String>
+    <sys:String x:Key="Settings.RunInBackground">Keep running in the notification area</sys:String>
+    <sys:String x:Key="Settings.RunInBackgroundHint">Closing the window keeps Hezb Cleaner next to the clock so Boost starts by itself when one of your games opens. Only when Boost has games. Exit from the tray icon.</sys:String>
+    <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
+    <sys:String x:Key="Settings.StartWithWindowsHint">Starts quietly in the notification area when you sign in, so Boost is ready before you open a game.</sys:String>
+    <sys:String x:Key="Tray.Open">Open Hezb Cleaner</sys:String>
+    <sys:String x:Key="Tray.Exit">Exit</sys:String>
+    <sys:String x:Key="Tray.HiddenTitle">Hezb Cleaner is still running</sys:String>
+    <sys:String x:Key="Tray.HiddenBody">Boost starts by itself when one of your games opens. Right-click this icon to exit.</sys:String>
     <sys:String x:Key="Settings.DryRunLocked">Always dry-run</sys:String>
     <sys:String x:Key="Settings.DryRunLockedHint">A fixed Hezb Cleaner principle: nothing is deleted without confirmation.</sys:String>
     <sys:String x:Key="Settings.Save">Save settings</sys:String>

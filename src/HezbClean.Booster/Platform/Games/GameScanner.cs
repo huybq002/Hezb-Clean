@@ -46,7 +46,8 @@ public sealed partial class GameScanner(IEnumerable<GameRoot> roots)
                 if (exe is null) continue;
                 var key = PathNormalizer.TryNormalize(exe.FullName) ?? exe.FullName;
                 if (!seen.Add(key) || alreadyListed?.Contains(key) == true) continue;
-                found.Add(new GameCandidate(Path.GetFileName(folder.TrimEnd('\\', '/')), exe.FullName, root.Source, exe.Length));
+                found.Add(new GameCandidate(GameNames.For(exe.FullName, Path.GetFileName(folder.TrimEnd('\\', '/'))),
+                    exe.FullName, root.Source, exe.Length));
             }
         }
 
