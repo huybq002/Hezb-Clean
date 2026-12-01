@@ -362,6 +362,36 @@ public sealed class BoosterViewModel : ObservableObject
         : string.Format(LocalizationService.T("Booster.OemWarning"), _oemWarning);
 
     public bool HasOemWarning => _oemWarning is not null;
+
+    private bool _onBattery;
+
+    /// <summary>A laptop on battery runs far slower than on the charger; no tweak makes up for that.</summary>
+    public bool OnBattery
+    {
+        get => _onBattery;
+        private set => SetProperty(ref _onBattery, value);
+    }
+
+    private static bool IsOnBattery()
+    {
+        // ACLineStatus 0 = battery; BatteryFlag 128 = no battery (desktop).
+        return GetSystemPowerStatus(out var status) && status.ACLineStatus == 0 && status.BatteryFlag != 128;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct SystemPowerStatus
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public int BatteryLifeTime;
+        public int BatteryFullLifeTime;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
     public bool HasNoGames => Games.Count == 0;
 
     private string _machineText = string.Empty;
@@ -592,6 +622,7 @@ public sealed class BoosterViewModel : ObservableObject
             return;
         }
 
+        OnBattery = IsOnBattery();
         var sample = _metrics.Sample();
         _cpuWindow.Enqueue(sample.CpuPercent);
         while (_cpuWindow.Count > 3)

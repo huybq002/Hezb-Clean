@@ -270,11 +270,7 @@ public sealed class LinkGuardViewModel : ObservableObject
 
     private void Test()
     {
-        var input = TestUrl.Trim();
-        if (!input.Contains("://", StringComparison.Ordinal) && !input.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
-        {
-            input = "https://" + input;
-        }
+        var input = UrlRiskAnalyzer.NormalizeTypedUrl(TestUrl);
 
         TestVerdict = UrlRiskAnalyzer.Analyze(input, _blocklist);
         TestReasons.Clear();

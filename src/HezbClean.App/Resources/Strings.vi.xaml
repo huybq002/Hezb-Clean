@@ -83,6 +83,7 @@
     <sys:String x:Key="Results.NoScan">Chưa có kết quả quét nào. Hãy chạy một lần quét để tìm rác.</sys:String>
     <sys:String x:Key="Results.LastScanValue">Lần quét gần nhất: {0}</sys:String>
     <sys:String x:Key="Results.ItemsValue">{0} mục</sys:String>
+    <sys:String x:Key="Results.ItemsOne">{0} mục</sys:String>
     <sys:String x:Key="Results.SelectSafe">Chọn nhóm an toàn</sys:String>
     <sys:String x:Key="Results.ClearSelection">Bỏ chọn</sys:String>
     <sys:String x:Key="Results.MoveDestination">Thư mục đích để chuyển</sys:String>
@@ -362,6 +363,8 @@
     <sys:String x:Key="Link.NoBrowser">Không có trình duyệt để mở link. Chọn trong Hezb Cleaner → Bảo vệ link.</sys:String>
     <sys:String x:Key="Link.Reason.Invalid">Đây không phải địa chỉ web hợp lệ.</sys:String>
     <sys:String x:Key="Link.Reason.Scheme">Link &quot;{0}:&quot; có thể chạy mã hoặc mở file thay vì trang web.</sys:String>
+    <sys:String x:Key="Link.Reason.NotWeb">Link &quot;{0}:&quot; mở ứng dụng thư hoặc điện thoại, không phải trang web.</sys:String>
+    <sys:String x:Key="Link.Reason.Ftp">Link tải file kiểu cũ &quot;ftp:&quot;: tải file mà không qua lớp bảo vệ của trang web.</sys:String>
     <sys:String x:Key="Link.Reason.Blocklist">Link nằm trong danh sách công khai các link mã độc/lừa đảo đã biết.</sys:String>
     <sys:String x:Key="Link.Reason.BlocklistHost">Một trang khác trên site này nằm trong danh sách link độc.</sys:String>
     <sys:String x:Key="Link.Reason.UserInfo">Phần trước dấu &quot;@&quot; chỉ để đánh lừa: link thật sự dẫn tới {0}.</sys:String>
@@ -435,6 +438,7 @@
     <sys:String x:Key="Booster.AdminNote">Một số tinh chỉnh (ưu tiên CPU cho game, dọn RAM) cần quyền quản trị. Chạy lại ứng dụng với quyền admin để bật đầy đủ.</sys:String>
     <sys:String x:Key="Booster.RestartAdmin">Chạy lại bằng admin</sys:String>
     <sys:String x:Key="Booster.OemWarning">Phát hiện công cụ của hãng ({0}). Nó có thể ghi đè chế độ hiệu năng — hãy chọn chế độ hiệu năng trong đó.</sys:String>
+    <sys:String x:Key="Booster.OnBattery">Máy đang chạy pin: Windows tự hạ CPU và GPU để tiết kiệm điện, mức giảm lớn hơn nhiều so với những gì Tăng tốc bù lại được. Hãy cắm sạc trước khi chơi.</sys:String>
     <sys:String x:Key="Booster.Thermal">Chế độ nhiệt</sys:String>
     <sys:String x:Key="Booster.ThermalHint">Áp dụng khi tăng tốc: Hiệu năng cao nhất, Cân bằng nhiệt, hoặc Mát (tắt turbo CPU).</sys:String>
     <sys:String x:Key="Booster.ThermalPerformance">Hiệu năng</sys:String>

@@ -51,7 +51,41 @@ public sealed partial class GameScanner(IEnumerable<GameRoot> roots)
             }
         }
 
+        // Android emulators: mobile games (Lien Quan, PUBG Mobile...) run inside them, so the emulator
+        // is the process to boost. Their main exe is not the largest file, so it is matched by path.
+        foreach (var exe in EmulatorExes())
+        {
+            if (found.Count >= MaxGames) break;
+            if (!File.Exists(exe)) continue;
+            var key = PathNormalizer.TryNormalize(exe) ?? exe;
+            if (!seen.Add(key) || alreadyListed?.Contains(key) == true) continue;
+            long size = 0;
+            try { size = new FileInfo(exe).Length; } catch { }
+            found.Add(new GameCandidate(GameNames.For(exe), exe, "Emulator", size));
+        }
+
         return found.OrderBy(g => g.Source).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    internal static IEnumerable<string> EmulatorExes()
+    {
+        var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.Name).ToList();
+        foreach (var drive in drives)
+        {
+            foreach (var version in new[] { "LDPlayer9", "LDPlayer4.0", "LDPlayer" })
+                yield return Path.Combine(drive, "LDPlayer", version, "dnplayer.exe");
+
+            foreach (var pf in new[] { "Program Files", "Program Files (x86)" })
+            {
+                yield return Path.Combine(drive, pf, "BlueStacks_nxt", "HD-Player.exe");
+                yield return Path.Combine(drive, pf, "BlueStacks", "HD-Player.exe");
+                yield return Path.Combine(drive, pf, "Netease", "MuMuPlayer-12.0", "shell", "MuMuPlayer.exe");
+                yield return Path.Combine(drive, pf, "Netease", "MuMu Player 12", "shell", "MuMuPlayer.exe");
+                yield return Path.Combine(drive, pf, "Nox", "bin", "Nox.exe");
+                yield return Path.Combine(drive, pf, "Microvirt", "MEmu", "MEmu.exe");
+                yield return Path.Combine(drive, pf, "TxGameAssistant", "ui", "AndroidEmulatorEn.exe");
+            }
+        }
     }
 
     /// <summary>Largest plausible .exe in the folder, or null.</summary>

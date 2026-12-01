@@ -81,6 +81,11 @@ public class BoostFixesTests
         name.Should().NotBe("32837");
         name.Should().NotContain("Operating System");
 
+        // Known titles win over folder ids and exe names.
+        GameNames.For(@"H:\Game\32837\launcher\fco-vn.exe", "32837").Should().Be("FC Online");
+        GameNames.For(@"C:\Riot Games\VALORANT\live\VALORANT.exe").Should().Be("VALORANT");
+        GameNames.For(@"C:\LDPlayer\LDPlayer9\dnplayer.exe").Should().Be("LDPlayer");
+
         // A real folder name the exe cannot improve on is kept.
         GameNames.For(Path.Combine(Path.GetTempPath(), "missing", "launcher.exe"), "FC Online").Should().Be("FC Online");
     }

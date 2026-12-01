@@ -94,7 +94,7 @@ public sealed class CategoryRowViewModel : ObservableObject
     public string Name => _singleItem is null ? LocalizationService.T(Category.NameKey) : _singleItem.Name;
     public string Description => _singleItem is null ? LocalizationService.T(Category.DescriptionKey) : _singleItem.Path;
     public string SizeText => Formatting.Size(Category.SizeBytes);
-    public string ItemsText => string.Format(LocalizationService.T("Results.ItemsValue"), Formatting.Count(Category.ItemCount));
+    public string ItemsText => Formatting.Items(Category.ItemCount);
     public SafetyLevel Safety => Category.Safety;
     public string SafetyText { get; }
     public bool RequiresAdmin => Category.RequiresAdmin;

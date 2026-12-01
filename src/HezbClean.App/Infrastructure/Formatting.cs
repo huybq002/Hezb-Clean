@@ -23,4 +23,8 @@ public static class Formatting
     }
 
     public static string Count(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
+
+    /// <summary>"1 item" / "7.528 items".</summary>
+    public static string Items(int count)
+        => string.Format(LocalizationService.T(count == 1 ? "Results.ItemsOne" : "Results.ItemsValue"), Count(count));
 }

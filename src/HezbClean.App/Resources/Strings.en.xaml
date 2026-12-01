@@ -83,6 +83,7 @@
     <sys:String x:Key="Results.NoScan">No scan results yet. Run a scan to find junk.</sys:String>
     <sys:String x:Key="Results.LastScanValue">Last scan: {0}</sys:String>
     <sys:String x:Key="Results.ItemsValue">{0} items</sys:String>
+    <sys:String x:Key="Results.ItemsOne">{0} item</sys:String>
     <sys:String x:Key="Results.SelectSafe">Select safe groups</sys:String>
     <sys:String x:Key="Results.ClearSelection">Clear selection</sys:String>
     <sys:String x:Key="Results.MoveDestination">Move destination folder</sys:String>
@@ -362,6 +363,8 @@
     <sys:String x:Key="Link.NoBrowser">No browser to open the link with. Choose one in Hezb Cleaner → Link Guard.</sys:String>
     <sys:String x:Key="Link.Reason.Invalid">This is not a valid web address.</sys:String>
     <sys:String x:Key="Link.Reason.Scheme">&quot;{0}:&quot; links can run code or open files instead of a web page.</sys:String>
+    <sys:String x:Key="Link.Reason.NotWeb">A &quot;{0}:&quot; link opens your mail or phone app, not a web page.</sys:String>
+    <sys:String x:Key="Link.Reason.Ftp">An old &quot;ftp:&quot; file link: it downloads files without the protection of a web page.</sys:String>
     <sys:String x:Key="Link.Reason.Blocklist">This link is on a public list of known malware or phishing links.</sys:String>
     <sys:String x:Key="Link.Reason.BlocklistHost">Another page on this site is on a list of known malicious links.</sys:String>
     <sys:String x:Key="Link.Reason.UserInfo">The text before &quot;@&quot; is a decoy: the link really goes to {0}.</sys:String>
@@ -435,6 +438,7 @@
     <sys:String x:Key="Booster.AdminNote">Some tweaks (game CPU priority, RAM cleanup) need administrator rights. Restart the app as admin to enable them all.</sys:String>
     <sys:String x:Key="Booster.RestartAdmin">Restart as admin</sys:String>
     <sys:String x:Key="Booster.OemWarning">Vendor tool detected ({0}). It may override the performance mode: pick the performance mode there too.</sys:String>
+    <sys:String x:Key="Booster.OnBattery">Running on battery: Windows holds the CPU and GPU back to save power, far more than any tweak can win back. Plug in the charger before you play.</sys:String>
     <sys:String x:Key="Booster.Thermal">Thermal mode</sys:String>
     <sys:String x:Key="Booster.ThermalHint">Applied while boosting: Performance, Balanced, or Cool (CPU turbo off).</sys:String>
     <sys:String x:Key="Booster.ThermalPerformance">Performance</sys:String>

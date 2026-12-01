@@ -111,6 +111,37 @@ public static class UrlRiskAnalyzer
     // "hicloud" and "huaweicloud" end in "icloud" by accident: match this brand at the start only.
     private static readonly HashSet<string> PrefixOnlyBrands = new(StringComparer.Ordinal) { "icloud" };
 
+    /// <summary>Contact links open the mail/phone app, not a web page: nothing to block.</summary>
+    private static readonly HashSet<string> ContactSchemes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mailto", "tel", "sms", "callto"
+    };
+
+    /// <summary>
+    /// What the user typed into "Check a link": adds https:// only when there is no scheme, so
+    /// "google.com" and "localhost:8080" become web addresses but "mailto:a@b.com" stays a mail link.
+    /// </summary>
+    public static string NormalizeTypedUrl(string typed)
+    {
+        var input = (typed ?? string.Empty).Trim();
+        var colon = input.IndexOf(':');
+        if (colon > 0)
+        {
+            var scheme = input[..colon];
+            var rest = input[(colon + 1)..];
+            var looksLikeScheme = char.IsAsciiLetter(scheme[0]) &&
+                                  scheme.All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.') &&
+                                  !scheme.Contains('.') &&
+                                  !(rest.Length > 0 && char.IsAsciiDigit(rest[0])); // host:port
+            if (looksLikeScheme)
+            {
+                return input;
+            }
+        }
+
+        return "https://" + input;
+    }
+
     public static LinkVerdict Analyze(string rawUrl, Blocklist blocklist)
     {
         var input = (rawUrl ?? string.Empty).Trim();
@@ -124,7 +155,19 @@ public static class UrlRiskAnalyzer
 
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
         {
-            reasons.Add(new LinkReason("Link.Reason.Scheme", LinkRisk.Dangerous, uri.Scheme));
+            if (ContactSchemes.Contains(uri.Scheme))
+            {
+                reasons.Add(new LinkReason("Link.Reason.NotWeb", Weak, uri.Scheme));
+            }
+            else if (uri.Scheme.Equals("ftp", StringComparison.OrdinalIgnoreCase))
+            {
+                reasons.Add(new LinkReason("Link.Reason.Ftp", LinkRisk.Suspicious, uri.Scheme));
+            }
+            else
+            {
+                reasons.Add(new LinkReason("Link.Reason.Scheme", LinkRisk.Dangerous, uri.Scheme));
+            }
+
             return Verdict(uri, string.Empty, reasons);
         }
 
@@ -451,8 +494,9 @@ public static class UrlRiskAnalyzer
             host,
             string.IsNullOrEmpty(displayHost) ? host : displayHost,
             risk,
+            // Safe: weak hints stay hidden (noise), except the note that a link is not a web page.
             risk == LinkRisk.Safe
-                ? Array.Empty<LinkReason>()
+                ? reasons.Where(reason => reason.Key == "Link.Reason.NotWeb").ToList()
                 : reasons.OrderByDescending(reason => reason.Level).ToList());
     }
 }

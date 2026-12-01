@@ -19,7 +19,7 @@ public sealed class MoveItemViewModel : ObservableObject
         Path = category.Path;
         SizeBytes = category.SizeBytes;
         SizeText = Formatting.Size(category.SizeBytes);
-        ItemsText = string.Format(LocalizationService.T("Results.ItemsValue"), Formatting.Count(category.ItemCount));
+        ItemsText = Formatting.Items(category.ItemCount);
     }
 
     public event Action? SelectionChanged;
