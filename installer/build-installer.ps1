@@ -39,9 +39,10 @@ if (-not $Iscc -or -not (Test-Path $Iscc)) {
     throw 'ISCC.exe not found. Install Inno Setup 6 or pass -Iscc <path>.'
 }
 
-[xml]$csproj = Get-Content $project
-$version = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
-if (-not $version) { $version = '1.0.0' }
+# One source for the version: Directory.Build.props.
+[xml]$props = Get-Content (Join-Path $repo 'Directory.Build.props')
+$version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+if (-not $version) { throw 'No <Version> in Directory.Build.props.' }
 
 Write-Host "Publishing $version to $publishDir"
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }

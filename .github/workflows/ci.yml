@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore HezbClean.sln
+
+      - name: Build
+        run: dotnet build HezbClean.sln -c Release --no-restore --nologo
+
+      - name: Test
+        run: dotnet test tests/HezbClean.Tests -c Release --no-build --nologo --logger "trx;LogFileName=results.trx"
+
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+
+  # The installer is built on every push so a broken publish or Inno script shows up early.
+  installer:
+    needs: build-test
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build-installer.ps1
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem release/installer -Filter *.exe | Select-Object -First 1
+          $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          "$h  $($f.Name)" | Set-Content "$($f.FullName).sha256" -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: release/installer/*

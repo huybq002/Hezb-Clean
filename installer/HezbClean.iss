@@ -3,7 +3,7 @@
 ; passes AppVersion / PublishDir / OutputDir on the ISCC command line.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.2.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\release\publish"

@@ -4,7 +4,7 @@
 
     <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Windows disk care</sys:String>
-    <sys:String x:Key="App.Version">Version 1.0</sys:String>
+    <sys:String x:Key="App.Version">Version {0}</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
     <sys:String x:Key="App.DemoTitle">Preview run · nothing was changed on disk</sys:String>
 
@@ -188,7 +188,7 @@
     <sys:String x:Key="Settings.LogsPath">Logs</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Open logs folder</sys:String>
     <sys:String x:Key="Settings.About">About</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner 1.0. All runtime data is stored in {0}.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner {1}. All runtime data is stored in {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Dev caches</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — re-downloaded on build.</sys:String>

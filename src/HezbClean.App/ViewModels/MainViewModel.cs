@@ -196,6 +196,9 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>"Version 1.2.0" in the current language.</summary>
+    public string VersionText => string.Format(LocalizationService.T("App.Version"), HezbClean.Core.AppInfo.Version);
+
     /// <summary>The header "Scan now" starts the junk/disk scan; it does not belong on the Security tab.</summary>
     public bool ShowDiskScanButton => CurrentViewModel is not (SecurityViewModel or LinkGuardViewModel or BoosterViewModel or DashboardViewModel or ScanViewModel);
 
@@ -652,6 +655,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         IsDemo = demo;
+        OnPropertyChanged(nameof(VersionText));
         NavigateFresh(current);
     }
 

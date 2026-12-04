@@ -140,7 +140,7 @@ public sealed class SettingsViewModel : ObservableObject
             var template = LocalizationService.T("Settings.AboutBody");
             try
             {
-                return string.Format(template, AppPaths.Root);
+                return string.Format(template, AppPaths.Root, HezbClean.Core.AppInfo.Version);
             }
             catch (FormatException)
             {

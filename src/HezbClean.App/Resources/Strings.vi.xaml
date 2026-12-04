@@ -4,7 +4,7 @@
 
     <sys:String x:Key="App.Name">Hezb Cleaner</sys:String>
     <sys:String x:Key="App.Tagline">Chăm sóc ổ đĩa Windows</sys:String>
-    <sys:String x:Key="App.Version">Phiên bản 1.0</sys:String>
+    <sys:String x:Key="App.Version">Phiên bản {0}</sys:String>
     <sys:String x:Key="App.DemoBadge">PREVIEW</sys:String>
     <sys:String x:Key="App.DemoTitle">Chạy thử xem trước · chưa thay đổi gì trên đĩa</sys:String>
 
@@ -188,7 +188,7 @@
     <sys:String x:Key="Settings.LogsPath">Log</sys:String>
     <sys:String x:Key="Settings.OpenLogs">Mở thư mục log</sys:String>
     <sys:String x:Key="Settings.About">Giới thiệu</sys:String>
-    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner 1.0. Mọi dữ liệu runtime được lưu trong {0}.</sys:String>
+    <sys:String x:Key="Settings.AboutBody">Hezb Cleaner {1}. Mọi dữ liệu runtime được lưu trong {0}.</sys:String>
 
     <sys:String x:Key="Cat.DevCaches.Name">Cache dev</sys:String>
     <sys:String x:Key="Cat.DevCaches.Desc">npm, uv, Gradle, Maven, NuGet, pip, Bun — tải lại được khi build.</sys:String>

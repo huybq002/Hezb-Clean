@@ -1,5 +1,9 @@
 <Project>
   <PropertyGroup>
+    <!-- The one place the version is set: every project, the installer and the About text read it. -->
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+  <PropertyGroup>
     <!-- Keep packages next to the repo (off the system drive) without hard-coding
          a machine-specific absolute path. Override with -p:RestorePackagesPath=... -->
     <RestorePackagesPath Condition="'$(RestorePackagesPath)' == ''">$(MSBuildThisFileDirectory).nuget\packages</RestorePackagesPath>
