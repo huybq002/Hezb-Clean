@@ -31,6 +31,7 @@ public partial class MainWindow : Window
             e.Cancel = true;
             Hide();
             tray.NotifyHidden();
+            tray.WindowHidden();
             return;
         }
 

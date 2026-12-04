@@ -111,6 +111,10 @@ public partial class App : Application
         {
             window.Show();
         }
+        else
+        {
+            _background.WindowHidden(); // starts in the tray: keep the footprint small from the start
+        }
 
         var driveArgument = e.Args.FirstOrDefault(argument =>
             argument.StartsWith("--drive=", StringComparison.OrdinalIgnoreCase));
@@ -143,6 +147,7 @@ public partial class App : Application
         if (!window.IsVisible)
         {
             window.Show();
+            _background?.WindowShown();
         }
 
         if (window.WindowState == WindowState.Minimized)

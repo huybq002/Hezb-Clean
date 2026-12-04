@@ -14,8 +14,13 @@ using Microsoft.Win32;
 public sealed class BackgroundMode : IDisposable
 {
     public const string TrayArgument = "--tray";
-    private const string MutexName = @"Local\HezbCleaner.Main";
-    private const string ShowEventName = @"Local\HezbCleaner.Show";
+    // One instance per data folder: a sandbox or portable copy with its own HEZB_CLEAN_ROOT does not
+    // collide with the normal install, while two copies on the same data still cannot both run.
+    private static readonly string InstanceKey = Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(HezbClean.Core.AppRoot.Root.ToLowerInvariant())))[..12];
+    private static readonly string MutexName = @"Local\HezbCleaner.Main." + InstanceKey;
+    private static readonly string ShowEventName = @"Local\HezbCleaner.Show." + InstanceKey;
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "HezbCleaner";
 
@@ -28,6 +33,7 @@ public sealed class BackgroundMode : IDisposable
     private readonly Thread _listener;
     private volatile bool _disposed;
     private bool _hintShown;
+    private System.Windows.Threading.DispatcherTimer? _trimTimer;
 
     private BackgroundMode(Action show, Action quit, EventWaitHandle showEvent)
     {
@@ -103,6 +109,57 @@ public sealed class BackgroundMode : IDisposable
         _instanceMutex = null;
     }
 
+    /// <summary>
+    /// The window is hidden to the tray: nothing is drawn, so hand back what the UI needed. A full
+    /// collection plus an empty working set typically drops the app from ~100 MB to a few tens;
+    /// pages come back by themselves when the window is shown again. Repeated while hidden,
+    /// because the Boost watcher keeps allocating a little.
+    /// </summary>
+    public void WindowHidden()
+    {
+        TrimMemory();
+        _trimTimer ??= new System.Windows.Threading.DispatcherTimer();
+        // First again after 10 s and twice more at 30 s steps, then every 2 min.
+        _trimTicks = 0;
+        _trimTimer.Interval = TimeSpan.FromSeconds(10);
+        _trimTimer.Tick -= OnTrimTick;
+        _trimTimer.Tick += OnTrimTick;
+        _trimTimer.Start();
+    }
+
+    public void WindowShown() => _trimTimer?.Stop();
+
+    private int _trimTicks;
+
+    private void OnTrimTick(object? sender, EventArgs e)
+    {
+        TrimMemory();
+
+        // Start-up work (Boost scan, game search) may still be allocating: look again soon, then relax.
+        if (_trimTimer is not null)
+        {
+            _trimTimer.Interval = ++_trimTicks < 3 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(2);
+        }
+    }
+
+    internal static void TrimMemory()
+    {
+        try
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
+        }
+        catch
+        {
+            // trimming is only an optimization
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("psapi.dll")]
+    private static extern bool EmptyWorkingSet(IntPtr process);
+
     /// <summary>First time the window is hidden: tell the user the app keeps running.</summary>
     public void NotifyHidden()
     {
@@ -122,6 +179,7 @@ public sealed class BackgroundMode : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _trimTimer?.Stop();
         _icon.Visible = false;
         _icon.Dispose();
         _showEvent.Dispose();
