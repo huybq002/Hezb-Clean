@@ -140,7 +140,9 @@ public sealed class RuleCatalog
                 "dev",
                 "Cat.DevCaches.Name",
                 "Cat.DevCaches.Desc",
-                SafetyLevel.Safe,
+                // Not Safe: Maven/NuGet folders can hold locally installed packages
+                // that no server can give back, so the user has to opt in.
+                SafetyLevel.Caution,
                 false,
                 new[]
                 {
@@ -158,7 +160,7 @@ public sealed class RuleCatalog
                 Array.Empty<string>(),
                 "Act.Dev.Title",
                 "Act.Dev.Detail",
-                Array.Empty<string>(),
+                new[] { "Warn.Dev" },
                 true),
             new(
                 "temp",

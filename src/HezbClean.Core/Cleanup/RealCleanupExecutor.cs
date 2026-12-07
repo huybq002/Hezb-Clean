@@ -483,7 +483,8 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 }
             }
 
-            CloseOrKill(processes);
+            // Browsers get longer: they may be saving a session or a form.
+            CloseOrKill(processes, 10_000);
         }
         finally
         {
@@ -494,17 +495,17 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
     }
 
     /// <summary>
-    /// Waits up to 3 s in total (not per process) for processes that were asked
+    /// Waits up to <paramref name="timeoutMs"/> (3 s by default) in total (not per process) for processes that were asked
     /// to close, then kills the ones still running.
     /// </summary>
-    private static void CloseOrKill(IReadOnlyList<Process> processes)
+    private static void CloseOrKill(IReadOnlyList<Process> processes, int timeoutMs = 3000)
     {
         var deadline = Stopwatch.StartNew();
         foreach (var process in processes)
         {
             try
             {
-                var remaining = (int)Math.Max(0, 3000 - deadline.ElapsedMilliseconds);
+                var remaining = (int)Math.Max(0, timeoutMs - deadline.ElapsedMilliseconds);
                 if (!process.WaitForExit(remaining))
                 {
                     process.Kill();
@@ -545,6 +546,8 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             .ConfigureAwait(false);
     }
 
+    private static readonly TimeSpan UninstallTimeout = TimeSpan.FromMinutes(15);
+
     private static async Task<CommandResult> RunWin32UninstallAsync(string command, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(command) || command.Contains('\n') || command.Contains('\r'))
@@ -570,7 +573,8 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
             using var process = Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{arguments}\"")
             {
                 UseShellExecute = true,
-                CreateNoWindow = true
+                // CreateNoWindow is ignored with UseShellExecute; this hides the cmd window.
+                WindowStyle = ProcessWindowStyle.Hidden
             });
 
             if (process is null)
@@ -578,7 +582,18 @@ public sealed class RealCleanupExecutor : ICleanupExecutor
                 return new CommandResult(-1, "failed to start uninstaller");
             }
 
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(UninstallTimeout);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The uninstaller is left running: it may be waiting for the user.
+                return new CommandResult(-1, "uninstaller did not finish in time");
+            }
+
             return new CommandResult(process.ExitCode, string.Empty);
         }
         catch (OperationCanceledException)

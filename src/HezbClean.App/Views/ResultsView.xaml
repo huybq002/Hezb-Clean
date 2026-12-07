@@ -29,10 +29,25 @@
                              GroupName="ResultsFilter"
                              IsChecked="{Binding Filter, Converter={StaticResource EnumToBool}, ConverterParameter=Keep, Mode=TwoWay}" />
             </StackPanel>
-            <TextBox Width="280" HorizontalAlignment="Right"
-                     Style="{StaticResource AppTextBox}"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="{DynamicResource Results.SearchHint}" />
+            <Grid Width="280" HorizontalAlignment="Right">
+                <TextBox x:Name="SearchBox"
+                         Style="{StaticResource AppTextBox}"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{DynamicResource Results.SearchHint}" />
+                <TextBlock Text="{DynamicResource Results.SearchHint}"
+                           IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Tiny}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
         </Grid>
 
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">

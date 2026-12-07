@@ -50,7 +50,7 @@ public sealed class MainViewModel : ObservableObject
             new("Dashboard", "\uE80F"),
             new("Booster", "\uE945"),
             new("Results", "\uE8FD"),
-            new("Report", "\uE8A5"),
+            new("Report", "\uE9F9"),
             new("Security", "\uE83D"),
             new("LinkGuard", "\uE71B"),
             new("Settings", "\uE713")

@@ -11,8 +11,38 @@ public partial class App : Application
 {
     public App()
     {
-        DispatcherUnhandledException += (_, args) => LogError(args.Exception);
+        DispatcherUnhandledException += (_, args) =>
+        {
+            LogError(args.Exception);
+
+            // Keep running only once the window is up. A startup failure must still
+            // end the process, or it would stay hidden and hold the instance mutex.
+            if (MainWindow?.IsLoaded == true)
+            {
+                args.Handled = true;
+                ShowUnexpectedError();
+            }
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => LogError(args.ExceptionObject as Exception);
+    }
+
+    private bool _showingError;
+
+    // One dialog at a time: a failing timer or binding can throw over and over.
+    private void ShowUnexpectedError()
+    {
+        if (_showingError)
+        {
+            return;
+        }
+
+        _showingError = true;
+        MessageBox.Show(
+            string.Format(LocalizationService.T("App.UnexpectedError"), AppPaths.Logs),
+            "Hezb Cleaner",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+        _showingError = false;
     }
 
     protected override void OnStartup(StartupEventArgs e)

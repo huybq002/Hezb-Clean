@@ -216,7 +216,9 @@
     <sys:String x:Key="Exec.MoveFailedMessage">Di chuyển thất bại.</sys:String>
     <sys:String x:Key="Warn.Move">Dữ liệu được chuyển sang ổ khác; vị trí cũ vẫn dùng được qua junction.</sys:String>
 
-    <sys:String x:Key="Warn.Browser">Trình duyệt sẽ được đóng trong lúc dọn và mở lại sau đó.</sys:String>
+    <sys:String x:Key="Warn.Dev">Thư mục Maven/NuGet có thể chứa package bạn tự cài cục bộ, xóa rồi không tải lại được.</sys:String>
+    <sys:String x:Key="App.UnexpectedError">Đã xảy ra lỗi. Chi tiết được lưu tại {0}.</sys:String>
+    <sys:String x:Key="Warn.Browser">Hãy lưu việc đang làm: trình duyệt sẽ bị đóng (buộc đóng sau 10 giây) rồi mở lại.</sys:String>
     <sys:String x:Key="Warn.Docker">Toàn bộ images, containers và volumes sẽ mất.</sys:String>
     <sys:String x:Key="Warn.Android">Emulator và SDK sẽ phải cài lại nếu cần.</sys:String>
     <sys:String x:Key="Warn.AppData">Kiểm tra kỹ dữ liệu app trước khi xóa.</sys:String>

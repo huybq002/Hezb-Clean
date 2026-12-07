@@ -216,7 +216,9 @@
     <sys:String x:Key="Exec.MoveFailedMessage">Move failed.</sys:String>
     <sys:String x:Key="Warn.Move">Data is moved to another drive; the old path keeps working via a junction.</sys:String>
 
-    <sys:String x:Key="Warn.Browser">Browsers are closed during cleanup and reopened afterwards.</sys:String>
+    <sys:String x:Key="Warn.Dev">Maven/NuGet folders may hold packages you installed locally; those cannot be downloaded again.</sys:String>
+    <sys:String x:Key="App.UnexpectedError">Something went wrong. Details were saved to {0}.</sys:String>
+    <sys:String x:Key="Warn.Browser">Save your work first: browsers are closed (forced after 10 s) and reopened afterwards.</sys:String>
     <sys:String x:Key="Warn.Docker">All images, containers and volumes will be lost.</sys:String>
     <sys:String x:Key="Warn.Android">Emulator and SDK must be reinstalled if needed.</sys:String>
     <sys:String x:Key="Warn.AppData">Review app data carefully before deleting.</sys:String>
