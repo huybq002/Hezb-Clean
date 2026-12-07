@@ -22,6 +22,20 @@ Needs Inno Setup 6. The version comes from `<Version>` in `src/HezbClean.App/Hez
 
 Output goes to `release\installer\`.
 
+## Release
+
+Installed apps update from the latest GitHub Release of this repository.
+
+1. Raise `<Version>` in `src/HezbClean.App/HezbClean.App.csproj`.
+2. Build the installer with the command above.
+3. Publish it. The tag must be `vX.Y.Z` and the file `HezbClean-Setup-X.Y.Z.exe`, or apps ignore the release:
+
+```powershell
+gh release create vX.Y.Z release\installer\HezbClean-Setup-X.Y.Z.exe --title vX.Y.Z --notes "What changed"
+```
+
+Drafts and pre-releases are not offered to users.
+
 ## Layout
 
 | Folder | Content |
