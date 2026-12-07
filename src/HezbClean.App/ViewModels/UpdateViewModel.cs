@@ -10,6 +10,7 @@ using System.Windows.Input;
 using HezbClean.App.Infrastructure;
 using HezbClean.App.Services;
 using HezbClean.Core.Update;
+using Microsoft.Win32;
 
 /// <summary>
 /// Finds a newer GitHub Release and, only after the user agrees, downloads and starts
@@ -129,7 +130,7 @@ public sealed class UpdateViewModel : ObservableObject
                 return;
             }
 
-            Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true });
+            Process.Start(InstallerStart(installer));
             Application.Current.Shutdown();
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException
@@ -142,6 +143,25 @@ public sealed class UpdateViewModel : ObservableObject
         {
             _working = false;
         }
+    }
+
+    // Inno Setup elevates itself only after it has started, so a declined prompt would
+    // come after this app already quit. For a per-machine install, elevate up front:
+    // declining then throws here and the app stays open.
+    private static ProcessStartInfo InstallerStart(string installer)
+    {
+        var start = new ProcessStartInfo(installer) { UseShellExecute = true };
+
+        // AppId of installer\HezbClean.iss.
+        using var machineInstall = Registry.LocalMachine.OpenSubKey(
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6F2C8E0B-3D1A-4C8E-9B7F-2A5D4E1C9B63}_is1");
+        if (machineInstall is not null)
+        {
+            start.Verb = "runas";
+            start.Arguments = "/ALLUSERS";
+        }
+
+        return start;
     }
 
     private static bool Ask(UpdateInfo update)
