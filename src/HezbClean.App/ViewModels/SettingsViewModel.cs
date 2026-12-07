@@ -20,8 +20,9 @@ public sealed class SettingsViewModel : ObservableObject
     private int _scheduledScanHours;
     private string _savedMessage = string.Empty;
 
-    public SettingsViewModel(SettingsService settingsService, AppSettings settings, Action<AppSettings>? onSaved)
+    public SettingsViewModel(SettingsService settingsService, AppSettings settings, Action<AppSettings>? onSaved, UpdateViewModel update)
     {
+        Update = update;
         _settingsService = settingsService;
         _settings = settings;
         _onSaved = onSaved;
@@ -42,6 +43,8 @@ public sealed class SettingsViewModel : ObservableObject
         SaveCommand = new RelayCommand(Save);
         OpenLogsCommand = new RelayCommand(OpenLogs);
     }
+
+    public UpdateViewModel Update { get; }
 
     public string Title => LocalizationService.T("Settings.Title");
     public string Subtitle => LocalizationService.T("Settings.Subtitle");

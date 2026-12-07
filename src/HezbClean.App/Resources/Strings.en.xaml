@@ -218,6 +218,16 @@
 
     <sys:String x:Key="Warn.Dev">Maven/NuGet folders may hold packages you installed locally; those cannot be downloaded again.</sys:String>
     <sys:String x:Key="App.UnexpectedError">Something went wrong. Details were saved to {0}.</sys:String>
+    <sys:String x:Key="Update.Check">Check for updates</sys:String>
+    <sys:String x:Key="Update.Install">Download and install</sys:String>
+    <sys:String x:Key="Update.Checking">Checking for updates…</sys:String>
+    <sys:String x:Key="Update.UpToDate">You have the latest version.</sys:String>
+    <sys:String x:Key="Update.Available">Version {0} is available.</sys:String>
+    <sys:String x:Key="Update.Downloading">Downloading… {0}%</sys:String>
+    <sys:String x:Key="Update.Busy">Finish the running cleanup or security scan first.</sys:String>
+    <sys:String x:Key="Update.CheckFailed">Could not check for updates: {0}</sys:String>
+    <sys:String x:Key="Update.InstallFailed">Update not installed: {0}</sys:String>
+    <sys:String x:Key="Update.Prompt">Version {0} is available. Download and install it now?</sys:String>
     <sys:String x:Key="Warn.Browser">Save your work first: browsers are closed (forced after 10 s) and reopened afterwards.</sys:String>
     <sys:String x:Key="Warn.Docker">All images, containers and volumes will be lost.</sys:String>
     <sys:String x:Key="Warn.Android">Emulator and SDK must be reinstalled if needed.</sys:String>

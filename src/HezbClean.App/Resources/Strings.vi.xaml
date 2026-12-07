@@ -218,6 +218,16 @@
 
     <sys:String x:Key="Warn.Dev">Thư mục Maven/NuGet có thể chứa package bạn tự cài cục bộ, xóa rồi không tải lại được.</sys:String>
     <sys:String x:Key="App.UnexpectedError">Đã xảy ra lỗi. Chi tiết được lưu tại {0}.</sys:String>
+    <sys:String x:Key="Update.Check">Kiểm tra cập nhật</sys:String>
+    <sys:String x:Key="Update.Install">Tải và cài đặt</sys:String>
+    <sys:String x:Key="Update.Checking">Đang kiểm tra cập nhật…</sys:String>
+    <sys:String x:Key="Update.UpToDate">Bạn đang dùng bản mới nhất.</sys:String>
+    <sys:String x:Key="Update.Available">Đã có phiên bản {0}.</sys:String>
+    <sys:String x:Key="Update.Downloading">Đang tải… {0}%</sys:String>
+    <sys:String x:Key="Update.Busy">Hãy đợi dọn dẹp hoặc quét bảo mật chạy xong.</sys:String>
+    <sys:String x:Key="Update.CheckFailed">Không kiểm tra được cập nhật: {0}</sys:String>
+    <sys:String x:Key="Update.InstallFailed">Chưa cài được bản cập nhật: {0}</sys:String>
+    <sys:String x:Key="Update.Prompt">Đã có phiên bản {0}. Tải và cài đặt ngay?</sys:String>
     <sys:String x:Key="Warn.Browser">Hãy lưu việc đang làm: trình duyệt sẽ bị đóng (buộc đóng sau 10 giây) rồi mở lại.</sys:String>
     <sys:String x:Key="Warn.Docker">Toàn bộ images, containers và volumes sẽ mất.</sys:String>
     <sys:String x:Key="Warn.Android">Emulator và SDK sẽ phải cài lại nếu cần.</sys:String>

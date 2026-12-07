@@ -61,6 +61,11 @@ public sealed class MainViewModel : ObservableObject
         BoostNowCommand = new RelayCommand(BoostNow);
         SetLanguageCommand = new RelayCommand(parameter => SetLanguage(parameter as string));
 
+        // Exiting mid-cleanup or mid-removal would leave the job half done.
+        Update = new UpdateViewModel(
+            () => IsCleaning || SecurityVM is { IsBusy: true },
+            () => NavigateFresh("Settings"));
+
         BuildViewModels();
         ShowScreen("Dashboard");
         ApplySchedule(settings.ScheduledScanHours);
@@ -73,6 +78,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
+
+    public UpdateViewModel Update { get; }
 
     public object CurrentViewModel
     {
@@ -502,7 +509,7 @@ public sealed class MainViewModel : ObservableObject
         ReportVM = new ReportViewModel(_exporter);
         ReportVM.RescanRequested += StartScan;
 
-        SettingsVM = new SettingsViewModel(_settingsService, _settings, OnSettingsSaved);
+        SettingsVM = new SettingsViewModel(_settingsService, _settings, OnSettingsSaved, Update);
 
         // A Defender full scan can run for a long time: keep the running
         // instance across language/settings rebuilds instead of orphaning it.

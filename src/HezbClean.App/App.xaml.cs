@@ -123,6 +123,7 @@ public partial class App : Application
         }
 
         window.Show();
+        _ = viewModel.Update.CheckAsync(silent: true);
 
         var driveArgument = e.Args.FirstOrDefault(argument =>
             argument.StartsWith("--drive=", StringComparison.OrdinalIgnoreCase));
