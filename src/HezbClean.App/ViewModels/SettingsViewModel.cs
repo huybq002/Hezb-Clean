@@ -2,6 +2,7 @@ namespace HezbClean.App.ViewModels;
 
 using System.Diagnostics;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using HezbClean.App.Infrastructure;
 using HezbClean.App.Services;
@@ -57,6 +58,11 @@ public sealed class SettingsViewModel : ObservableObject
             if (SetProperty(ref _isVietnamese, value))
             {
                 OnPropertyChanged(nameof(IsEnglish));
+
+                // Applies at once. Posted, because saving rebuilds this view while the
+                // radio button is still writing its binding. The whole form is saved so
+                // the rebuild does not drop other pending edits.
+                Application.Current.Dispatcher.BeginInvoke(Save);
             }
         }
     }
@@ -76,7 +82,17 @@ public sealed class SettingsViewModel : ObservableObject
     public ThemeMode Theme
     {
         get => _theme;
-        set => SetProperty(ref _theme, value);
+        set
+        {
+            if (SetProperty(ref _theme, value))
+            {
+                // Applies at once; no rebuild, so scan results on other screens stay.
+                _settings.Theme = value.ToString();
+                _settingsService.Save(_settings);
+                ThemeService.Apply(value);
+                SavedMessage = LocalizationService.T("Settings.Saved");
+            }
+        }
     }
 
     public double Parallelism
